@@ -29,14 +29,25 @@ person speaks / types / sends a meal photo
 ```bash
 cd backend
 pip install -r requirements.txt
-cp .env.example .env          # add ANTHROPIC_API_KEY
+cp .env.example .env          # add OPENAI_API_KEY (or ANTHROPIC_API_KEY) and HALO_ADMIN_TOKEN
 python -m scripts.train_population --synthetic 300   # bootstrap model until real users exist
 uvicorn halo.api:app --reload
-python -m pytest -q tests     # 16 tests, run offline with a scripted model
+python -m pytest -q tests     # 25 tests, run offline with a scripted model
 python -m scripts.evaluate_synthetic                 # full simulated evaluation (~30 s)
 ```
 
-Set `HALO_LLM=fake` to run without an API key.
+Open http://localhost:8000 for the app and http://localhost:8000/admin for the dashboard.
+With no key set, the server falls back to scripted replies (`HALO_LLM=fake`).
+
+**Model provider.** `HALO_LLM=auto` uses OpenAI when `OPENAI_API_KEY` is set (Chat Completions, called directly over
+HTTP, tools included), otherwise Anthropic when `ANTHROPIC_API_KEY` is set. Both use one internal message format
+(`halo/llm/base.py`), so switching is just a setting. `OPENAI_BASE_URL` points it at any compatible endpoint.
+
+**Token dashboard.** Every model call (chat, onboarding, meal photo) is written to `llm_usage` with the user, model,
+purpose, input and output tokens, and estimated cost. `/admin` shows totals, tokens per day, a sortable per-user
+table (messages, days logged, migraines, photos, tokens, today's use, cost, last active), a breakdown by model and
+purpose, and testers' feedback. It shows no diary or chat content. Costs appear for models priced in `HALO_PRICES`.
+`HALO_USER_DAILY_TOKENS` caps each user per day; when a user hits it, chat pauses but taps still save.
 
 ## How the pieces fit
 
@@ -119,10 +130,16 @@ accuracy:
 | GET | `/forecast/{user_id}` | chance of a migraine tomorrow, level, reasons, onboarding weight |
 | GET | `/triggers/{user_id}` | suspects, early signs, factors never seen |
 | GET | `/days/{user_id}` | raw diary |
+| PUT | `/days/{user_id}/{date}` | tap-to-log from the app: replaces that day's facts and migraine |
+| POST | `/profile/{user_id}` | cycle settings from the app |
+| POST | `/feedback` | `{user_id?, text, rating?}` from testers |
+| GET | `/` | the app, pointed at this server |
+| GET | `/admin`, `/admin/api/usage` | dashboard; API needs header `X-Admin-Token` |
+| GET | `/health` | status, active provider and model |
 
 ## Before real users
 
-- **Authentication:** derive `user_id` from a verified token, not the request body.
+- **Authentication:** right now a user is an ID stored in the browser, which is fine for a feedback MVP. For real users, derive `user_id` from a verified login token, not the request body.
 - **Database:** move to Postgres with per-user row security. Encrypt health data at rest.
 - **Privacy:** check the cloud model's data terms for health data (HIPAA / GDPR / Philippine Data
   Privacy Act). Store photos only if needed.

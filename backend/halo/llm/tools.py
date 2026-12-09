@@ -241,6 +241,6 @@ def unknown_days(db: DB, uid: str, today: date, lookback: int = 7) -> list[str]:
             break
         ds = d.isoformat()
         rec = db.get_day(uid, ds)
-        if ds not in att and not (rec and rec.get("no_attack") == 1):
+        if ds not in att and not (rec and (rec.get("no_attack") == 1 or rec.get("status") == "logged")):
             out.append(ds)
     return out

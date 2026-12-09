@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Halo admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f1c1b;--card:#172928;--card2:#203634;--line:#2c4543;--ink:#f3efe6;--mute:#a7b7b1;--mint:#7fdcb7;--sand:#f3c46a;--coral:#ff7a5c}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif}
+.wrap{max-width:1200px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:26px;margin:0}h2{font-size:17px;margin:0 0 12px}
+.top{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.top .mute{flex:1}
+.mute{color:var(--mute)}.small{font-size:13px}
+.card{background:var(--card);border-radius:16px;padding:16px;margin-top:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
+.kpi{background:var(--card);border-radius:14px;padding:14px}
+.kpi b{display:block;font-size:26px;font-weight:800}
+.kpi span{color:var(--mute);font-size:13px}
+input,select,button{font:inherit;color:inherit}
+input,select{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+button{background:var(--mint);color:#06281c;border:0;border-radius:10px;padding:9px 14px;font-weight:800;cursor:pointer}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--mute);font-weight:600;cursor:pointer;user-select:none}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.bars{display:flex;align-items:flex-end;gap:3px;height:140px;padding-top:8px}
+.bars div{flex:1;max-width:48px;background:var(--mint);border-radius:4px 4px 0 0;min-height:2px;position:relative}
+.bars div:hover::after{content:attr(data-t);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:#000;padding:4px 6px;border-radius:6px;font-size:12px;white-space:nowrap;z-index:2}
+.axis{display:flex;justify-content:space-between;color:var(--mute);font-size:12px;margin-top:4px}
+.pill{display:inline-block;border-radius:99px;padding:2px 8px;font-size:12px;font-weight:600}
+.ok{background:#123026;color:var(--mint)}.no{background:#3a3420;color:var(--sand)}.hot{background:#3d2219;color:var(--coral)}
+.fb{border-top:1px solid var(--line);padding:10px 0}.fb:first-child{border-top:0}
+.err{color:var(--coral)}
+#login{max-width:420px;margin:80px auto}
+</style>
+</head>
+<body>
+<div id="login" class="card">
+  <h1>Halo admin</h1>
+  <p class="mute">Enter the admin token you set as HALO_ADMIN_TOKEN on the server.</p>
+  <form id="lf" style="display:flex;gap:8px"><input id="tok" type="password" placeholder="Admin token" style="flex:1" autocomplete="current-password"><button>Open</button></form>
+  <p id="lerr" class="err small"></p>
+</div>
+
+<div class="wrap" id="app" hidden>
+  <div class="top">
+    <h1>Halo admin</h1>
+    <span class="mute small" id="cfg"></span>
+    <select id="range"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select>
+    <button id="reload">Refresh</button>
+  </div>
+  <div class="kpis" id="kpis"></div>
+  <div class="card"><h2>Tokens per day</h2><div class="bars" id="bars"></div><div class="axis" id="axis"></div></div>
+  <div class="card"><h2>Users</h2><p class="mute small" style="margin-top:-6px">Click a column to sort. Costs show only for models with a price (set HALO_PRICES). No diary or chat content is shown here.</p>
+    <div class="scroll"><table id="users"></table></div></div>
+  <div class="card"><h2>By model and purpose</h2><div class="scroll"><table id="models"></table></div></div>
+  <div class="card"><h2>Feedback from testers</h2><div id="fb"></div></div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>n==null?'–':Number(n).toLocaleString();
+const usd=n=>n==null?'–':'$'+Number(n).toFixed(n<1?4:2);
+const ago=t=>{if(!t)return'never';const m=(Date.now()-new Date(t))/6e4;return m<60?Math.round(m)+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
+let token='',data=null,sortKey='last_active',sortDir=-1;
+try{token=sessionStorage.getItem('halo.admin')||''}catch(e){}
+
+async function load(){
+  const r=await fetch('/admin/api/usage?days='+$('#range').value,{headers:{'X-Admin-Token':token}});
+  if(!r.ok){$('#app').hidden=true;$('#login').hidden=false;$('#lerr').textContent=r.status===403?'Admin is turned off: set HALO_ADMIN_TOKEN on the server.':'Wrong token.';return}
+  data=await r.json();$('#login').hidden=true;$('#app').hidden=false;draw();
+}
+function draw(){
+  const u=data.users,c=data.config,today=new Date().toISOString().slice(0,10);
+  $('#cfg').textContent=`${c.provider} · chat ${c.chat_model} · vision ${c.vision_model} · cap ${c.user_daily_tokens?fmt(c.user_daily_tokens)+' tokens/user/day':'none'}`;
+  const tin=u.reduce((a,x)=>a+x.input_tokens,0),tout=u.reduce((a,x)=>a+x.output_tokens,0);
+  const cost=u.some(x=>x.cost_usd!=null)?u.reduce((a,x)=>a+(x.cost_usd||0),0):null;
+  const active=u.filter(x=>x.last_active&&Date.now()-new Date(x.last_active)<864e5).length;
+  const k=[[fmt(u.length),'users'],[fmt(u.filter(x=>x.onboarded).length),'finished onboarding'],[fmt(active),'active in last 24 h'],
+    [fmt(tin+tout),'tokens (all time)'],[usd(cost),'estimated cost'],[fmt(u.reduce((a,x)=>a+x.messages,0)),'messages'],
+    [fmt(u.reduce((a,x)=>a+x.migraines,0)),'migraines logged'],[fmt(data.feedback.length),'feedback notes']];
+  $('#kpis').innerHTML=k.map(([v,l])=>`<div class="kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+  const d=data.daily,max=Math.max(1,...d.map(x=>x.input_tokens+x.output_tokens));
+  $('#bars').innerHTML=d.length?d.map(x=>{const t=x.input_tokens+x.output_tokens;return `<div style="height:${t/max*100}%" data-t="${esc(x.day)}: ${fmt(t)} tokens, ${x.users} users${x.cost_usd!=null?', '+usd(x.cost_usd):''}"></div>`}).join(''):'<p class="mute">No model calls yet.</p>';
+  $('#axis').innerHTML=d.length?`<span>${esc(d[0].day)}</span><span>${esc(d[d.length-1].day)}</span>`:'';
+  const cols=[['name','User'],['city','City'],['onboarded','Onboarded'],['messages','Msgs',1],['days_logged','Days',1],['migraines','Migraines',1],['photos','Photos',1],
+    ['calls','Calls',1],['input_tokens','Tokens in',1],['output_tokens','Tokens out',1],['tokens_today','Today',1],['cost_usd','Cost',1],['last_active','Last active']];
+  const rows=[...u].sort((a,b)=>{const x=a[sortKey]??'',y=b[sortKey]??'';return (x>y?1:x<y?-1:0)*sortDir});
+  const cap=c.user_daily_tokens;
+  $('#users').innerHTML=`<thead><tr>${cols.map(([k,l,n])=>`<th class="${n?'n':''}" data-k="${k}">${l}${sortKey===k?(sortDir>0?' ↑':' ↓'):''}</th>`).join('')}</tr></thead><tbody>`+
+    rows.map(x=>`<tr><td>${esc(x.name||x.id)}<div class="mute small">${esc(x.id)}</div></td><td>${esc(x.city||'–')}</td>
+    <td><span class="pill ${x.onboarded?'ok':'no'}">${x.onboarded?'yes':'not yet'}</span></td>
+    <td class="n">${fmt(x.messages)}</td><td class="n">${fmt(x.days_logged)}</td><td class="n">${fmt(x.migraines)}</td><td class="n">${fmt(x.photos)}</td>
+    <td class="n">${fmt(x.calls)}</td><td class="n">${fmt(x.input_tokens)}</td><td class="n">${fmt(x.output_tokens)}</td>
+    <td class="n">${cap&&x.tokens_today>=cap*.8?`<span class="pill hot">${fmt(x.tokens_today)}</span>`:fmt(x.tokens_today)}</td>
+    <td class="n">${usd(x.cost_usd)}</td><td>${esc(ago(x.last_active))}</td></tr>`).join('')+'</tbody>';
+  $('#models').innerHTML='<thead><tr><th>Provider</th><th>Model</th><th>Purpose</th><th class="n">Calls</th><th class="n">Tokens in</th><th class="n">Tokens out</th><th class="n">Cost</th></tr></thead><tbody>'+
+    data.by_model.map(m=>`<tr><td>${esc(m.provider)}</td><td>${esc(m.model)}</td><td>${esc(m.purpose)}</td><td class="n">${fmt(m.calls)}</td><td class="n">${fmt(m.input_tokens)}</td><td class="n">${fmt(m.output_tokens)}</td><td class="n">${usd(m.cost_usd)}</td></tr>`).join('')+'</tbody>';
+  $('#fb').innerHTML=data.feedback.length?data.feedback.map(f=>`<div class="fb"><div class="mute small">${esc(f.ts)} · ${esc(f.user_id||'anonymous')}${f.rating?' · '+'★'.repeat(f.rating):''}</div>${esc(f.text)}</div>`).join(''):'<p class="mute">No feedback yet.</p>';
+}
+$('#users').addEventListener('click',e=>{const th=e.target.closest('th');if(!th)return;const k=th.dataset.k;sortDir=sortKey===k?-sortDir:-1;sortKey=k;draw()});
+$('#lf').onsubmit=e=>{e.preventDefault();token=$('#tok').value.trim();try{sessionStorage.setItem('halo.admin',token)}catch(e){}load()};
+$('#reload').onclick=load;$('#range').onchange=load;
+if(token)load();
+}
+</script>
+</body>
+</html>

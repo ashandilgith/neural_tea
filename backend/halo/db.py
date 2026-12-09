@@ -6,9 +6,10 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 import uuid
 from contextlib import contextmanager
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any, Iterator
 
 SCHEMA = """
@@ -57,6 +58,16 @@ CREATE TABLE IF NOT EXISTS predictions (
   p REAL NOT NULL, p_population REAL, details TEXT,
   PRIMARY KEY (user_id, for_date)
 );
+-- every cloud-model call, for the per-user token dashboard and daily caps
+CREATE TABLE IF NOT EXISTS llm_usage (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, ts TEXT NOT NULL,
+  provider TEXT, model TEXT, purpose TEXT,               -- chat | onboarding | vision | stt | tts
+  input_tokens INTEGER NOT NULL DEFAULT 0, output_tokens INTEGER NOT NULL DEFAULT 0, cost_usd REAL
+);
+CREATE TABLE IF NOT EXISTS feedback (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, ts TEXT NOT NULL, text TEXT NOT NULL, rating INTEGER
+);
+CREATE INDEX IF NOT EXISTS ix_usage_user ON llm_usage(user_id, ts);
 CREATE INDEX IF NOT EXISTS ix_attacks_user ON attacks(user_id, onset_date);
 CREATE INDEX IF NOT EXISTS ix_meals_user ON meals(user_id, date);
 """
@@ -66,20 +77,64 @@ def now() -> str:
     return datetime.now().isoformat(timespec="seconds")
 
 
+class _LockedConn:
+    """sqlite3 connection shared by the API's worker threads, one statement at a time."""
+
+    def __init__(self, conn: sqlite3.Connection, lock: threading.RLock):
+        self._c, self._lock = conn, lock
+
+    def execute(self, *a):
+        with self._lock:
+            return _Rows(self._c.execute(*a).fetchall(), self._c.total_changes)
+
+    def executemany(self, *a):
+        with self._lock:
+            self._c.executemany(*a)
+
+    def executescript(self, s):
+        with self._lock:
+            self._c.executescript(s)
+
+    def commit(self):
+        with self._lock:
+            self._c.commit()
+
+    def rollback(self):
+        with self._lock:
+            self._c.rollback()
+
+
+class _Rows(list):
+    def __init__(self, rows, changes):
+        super().__init__(rows)
+        self.changes = changes
+
+    def fetchone(self):
+        return self[0] if self else None
+
+    def fetchall(self):
+        return list(self)
+
+
 class DB:
     def __init__(self, path: str = ":memory:"):
-        self.conn = sqlite3.connect(path, check_same_thread=False)
-        self.conn.row_factory = sqlite3.Row
+        self._lock = threading.RLock()
+        raw = sqlite3.connect(path, check_same_thread=False)
+        raw.row_factory = sqlite3.Row
+        if path != ":memory:":
+            raw.execute("PRAGMA journal_mode=WAL")
+        self.conn = _LockedConn(raw, self._lock)
         self.conn.executescript(SCHEMA)
 
     @contextmanager
-    def tx(self) -> Iterator[sqlite3.Connection]:
-        try:
-            yield self.conn
-            self.conn.commit()
-        except Exception:
-            self.conn.rollback()
-            raise
+    def tx(self) -> Iterator[_LockedConn]:
+        with self._lock:
+            try:
+                yield self.conn
+                self.conn.commit()
+            except Exception:
+                self.conn.rollback()
+                raise
 
     # ---- users ----
     def create_user(self, user_id: str | None = None) -> str:
@@ -134,6 +189,22 @@ class DB:
                          no_attack=excluded.no_attack, updated_at=excluded.updated_at""",
                       (uid, d, st, json.dumps(data), na, now()))
         return self.get_day(uid, d)  # type: ignore[return-value]
+
+    def replace_day(self, uid: str, d: str, fields: dict[str, Any], status: str = "logged") -> None:
+        """Overwrite a day's data (used by the app's tap-to-toggle screen)."""
+        cur = self.get_day(uid, d) or {}
+        clean = {k: v for k, v in fields.items() if v is not None}
+        with self.tx() as c:
+            c.execute("""INSERT INTO days(user_id,date,status,data,no_attack,updated_at) VALUES (?,?,?,?,?,?)
+                         ON CONFLICT(user_id,date) DO UPDATE SET status=excluded.status, data=excluded.data,
+                         updated_at=excluded.updated_at""",
+                      (uid, d, cur.get("status") if cur.get("status") == "logged" else status, json.dumps(clean),
+                       cur.get("no_attack"), now()))
+
+    def delete_attack(self, uid: str, onset_date: str) -> None:
+        with self.tx() as c:
+            c.execute("DELETE FROM attacks WHERE user_id=? AND onset_date=?", (uid, onset_date))
+            c.execute("UPDATE days SET no_attack=NULL WHERE user_id=? AND date=? AND no_attack=0", (uid, onset_date))
 
     def days(self, uid: str) -> list[dict[str, Any]]:
         rows = self.conn.execute("SELECT * FROM days WHERE user_id=? ORDER BY date", (uid,)).fetchall()
@@ -210,6 +281,55 @@ class DB:
     def chat_history(self, uid: str, limit: int = 20) -> list[dict[str, Any]]:
         rows = self.conn.execute("SELECT * FROM chat WHERE user_id=? ORDER BY id DESC LIMIT ?", (uid, limit)).fetchall()
         return [{"role": r["role"], "content": json.loads(r["content"]), "mode": r["mode"]} for r in reversed(rows)]
+
+    # ---- token usage and feedback ----
+    def add_usage(self, uid: str | None, provider: str, model: str, purpose: str, input_tokens: int,
+                  output_tokens: int, cost_usd: float | None) -> None:
+        with self.tx() as c:
+            c.execute("INSERT INTO llm_usage(user_id,ts,provider,model,purpose,input_tokens,output_tokens,cost_usd) "
+                      "VALUES (?,?,?,?,?,?,?,?)", (uid, now(), provider, model, purpose, int(input_tokens or 0),
+                                                   int(output_tokens or 0), cost_usd))
+
+    def tokens_today(self, uid: str) -> int:
+        r = self.conn.execute("SELECT COALESCE(SUM(input_tokens+output_tokens),0) FROM llm_usage "
+                              "WHERE user_id=? AND substr(ts,1,10)=?", (uid, date.today().isoformat())).fetchone()
+        return int(r[0])
+
+    def add_feedback(self, uid: str | None, text: str, rating: int | None) -> None:
+        with self.tx() as c:
+            c.execute("INSERT INTO feedback(user_id,ts,text,rating) VALUES (?,?,?,?)", (uid, now(), text, rating))
+
+    def usage_report(self, days: int = 30) -> dict[str, Any]:
+        since = (date.today() - timedelta(days=days - 1)).isoformat()
+        q = self.conn.execute
+        users = []
+        for r in q("""SELECT u.id, u.created_at, u.onboarding_done, u.profile,
+                        (SELECT COUNT(*) FROM chat c WHERE c.user_id=u.id AND c.role='user') AS messages,
+                        (SELECT COUNT(*) FROM days d WHERE d.user_id=u.id) AS days_logged,
+                        (SELECT COUNT(*) FROM attacks a WHERE a.user_id=u.id) AS migraines,
+                        (SELECT COUNT(*) FROM meals m WHERE m.user_id=u.id AND m.source='photo') AS photos,
+                        (SELECT MAX(ts) FROM chat c WHERE c.user_id=u.id) AS last_active,
+                        COALESCE(SUM(l.input_tokens),0) AS tin, COALESCE(SUM(l.output_tokens),0) AS tout,
+                        SUM(l.cost_usd) AS cost, COUNT(l.id) AS calls,
+                        COALESCE(SUM(CASE WHEN substr(l.ts,1,10)=? THEN l.input_tokens+l.output_tokens END),0) AS today
+                      FROM users u LEFT JOIN llm_usage l ON l.user_id=u.id
+                      GROUP BY u.id ORDER BY last_active DESC""", (date.today().isoformat(),)):
+            prof = json.loads(r["profile"])
+            users.append({"id": r["id"], "name": prof.get("name") if prof.get("name") != "skip" else None,
+                          "city": prof.get("city") if prof.get("city") != "skip" else None,
+                          "created_at": r["created_at"], "onboarded": bool(r["onboarding_done"]),
+                          "messages": r["messages"], "days_logged": r["days_logged"], "migraines": r["migraines"],
+                          "photos": r["photos"], "last_active": r["last_active"], "calls": r["calls"],
+                          "input_tokens": r["tin"], "output_tokens": r["tout"], "tokens_today": r["today"],
+                          "cost_usd": None if r["cost"] is None else round(r["cost"], 4)})
+        daily = [dict(r) for r in q("""SELECT substr(ts,1,10) AS day, SUM(input_tokens) AS input_tokens,
+                    SUM(output_tokens) AS output_tokens, SUM(cost_usd) AS cost_usd, COUNT(*) AS calls,
+                    COUNT(DISTINCT user_id) AS users FROM llm_usage WHERE ts>=? GROUP BY day ORDER BY day""", (since,))]
+        by_model = [dict(r) for r in q("""SELECT provider, model, purpose, COUNT(*) AS calls, SUM(input_tokens) AS input_tokens,
+                    SUM(output_tokens) AS output_tokens, SUM(cost_usd) AS cost_usd FROM llm_usage
+                    GROUP BY provider, model, purpose ORDER BY calls DESC""")]
+        fb = [dict(r) for r in q("SELECT user_id, ts, text, rating FROM feedback ORDER BY id DESC LIMIT 200")]
+        return {"users": users, "daily": daily, "by_model": by_model, "feedback": fb}
 
     # ---- predictions ----
     def save_prediction(self, uid: str, for_date: str, p: float, p_pop: float | None, details: dict) -> None:

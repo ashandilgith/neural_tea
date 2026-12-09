@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Halo migraine diary</title>
 <meta name="claude:search" content="A mobile-first migraine diary you talk to instead of typing. A voice companion turns what you say into a daily log of sleep, stress, food, cycle and attacks, then shows a brain-weather forecast, a cycle ring and a list of likely triggers. Game-like and icon-led, like a fitness or weather app, in a calm dark theme.">
+<!--HALO_API-->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
 <style>
@@ -15,6 +16,7 @@
    LAYOUT: one phone column, icon grids, bottom tab bar with a central mic */
 :root{color-scheme:dark;--bg:#0f1c1b;--card:#172928;--card2:#203634;--line:#2c4543;--ink:#f3efe6;--mute:#a7b7b1;--mint:#7fdcb7;--sand:#f3c46a;--coral:#ff7a5c;--rose:#f291a8}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none}
@@ -56,6 +58,7 @@ h1,h2,h3{margin:0;line-height:1.1;font-weight:900}
 <symbol id="send" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></symbol>
 <symbol id="star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6L12 16.7 6.6 19.6l1.1-6-4.5-4.2 6.1-.8z"/></symbol>
 <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="camera" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></symbol>
 <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
 </svg>
 
@@ -92,7 +95,7 @@ h1,h2,h3{margin:0;line-height:1.1;font-weight:900}
 .fc div{background:var(--card2);border-radius:16px;padding:10px 6px;text-align:center;font-size:13px;font-weight:700}
 .fc svg{width:34px;height:34px;display:block;margin:2px auto 4px}
 .cyc{display:grid;grid-template-columns:128px 1fr;gap:16px;align-items:center}
-.cyc svg{width:128px;height:128px;display:block}
+#ring svg{width:128px;height:128px;display:block}
 .cday{font-size:28px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 18px;border-radius:99px;font-weight:800;background:var(--card2)}
 .btn.rose{background:var(--rose);color:#3a0f1b}
@@ -161,6 +164,7 @@ h1,h2,h3{margin:0;line-height:1.1;font-weight:900}
 .live{min-height:22px;text-align:center;color:var(--mute);font-size:15px;margin:10px 0 8px}
 .typer{display:flex;gap:8px}
 .typer input{flex:1;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:12px 16px;font-size:16px}
+.cambtn{width:48px;height:48px;border-radius:50%;background:var(--card2);display:grid;place-items:center;cursor:pointer;flex:none}
 .typer button{width:48px;height:48px;border-radius:50%;background:var(--card2);display:grid;place-items:center}
 .dots span{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mute);margin:0 2px;animation:bl 1s infinite}
 .dots span:nth-child(2){animation-delay:.2s}.dots span:nth-child(3){animation-delay:.4s}
@@ -174,7 +178,7 @@ h1,h2,h3{margin:0;line-height:1.1;font-weight:900}
 <div class="dock" id="dock" hidden>
   <div class="micwrap"><button class="mic" id="mic" aria-label="Start talking"><svg class="i"><use href="#mic"/></svg></button></div>
   <div class="live" id="live">Tap and talk</div>
-  <form class="typer" id="typer"><input id="inp" placeholder="…or type here" autocomplete="off" aria-label="Message"><button aria-label="Send"><svg class="i"><use href="#send"/></svg></button></form>
+  <form class="typer" id="typer"><label class="cambtn" id="camBtn" hidden aria-label="Send a meal photo"><svg class="i"><use href="#camera"/></svg><input type="file" accept="image/*" capture="environment" id="photo" hidden></label><input id="inp" placeholder="…or type here" autocomplete="off" aria-label="Message"><button aria-label="Send"><svg class="i"><use href="#send"/></svg></button></form>
 </div>
 </section>
 
@@ -223,7 +227,7 @@ h1,h2,h3{margin:0;line-height:1.1;font-weight:900}
   <div class="sec"><h2>Badges</h2></div>
   <div class="badges" id="badges"></div>
 </div>
-<p class="mute small" style="margin:16px 4px">Halo spots patterns in your own log. Patterns aren’t proof, and this isn’t medical advice. Take the Pill days view to your doctor.</p>
+<p class="mute small" style="margin:16px 4px"><button class="tg" id="fbOpen" hidden style="margin-bottom:10px">Send feedback</button><br>Halo spots patterns in your own log. Patterns aren’t proof, and this isn’t medical advice. Take the Pill days view to your doctor.</p>
 </section>
 </div>
 
@@ -276,6 +280,9 @@ input[type=date]{background:var(--card2);border:0;border-radius:14px;padding:12p
   <div class="lab">Last period started</div><input type="date" id="lpDate"></div>
   <div class="lab">My data</div><div class="row"><button class="tg" id="copyData">Copy as JSON</button><button class="tg" id="wipe">Erase everything</button></div>
   <p class="mute small" id="setMsg"></p>
+  <div id="fbBox" hidden><div class="lab">Tell the team what you think</div>
+  <textarea id="fbText" rows="4" placeholder="What worked, what was confusing, what you wish it did…" style="width:100%;background:var(--card2);border:0;border-radius:14px;padding:12px;font:inherit;font-size:16px;color:inherit"></textarea>
+  <div class="row" style="margin-top:8px"><button class="tg" id="fbSend">Send feedback</button></div><p class="mute small" id="fbMsg"></p></div>
 </div></div>
 
 <script>
@@ -291,6 +298,7 @@ const diffD=(a,b)=>Math.round((pd(a)-pd(b))/864e5);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const use=n=>(window.claude&&claude.use)?claude.use(n).catch(()=>null):Promise.resolve(null);
 
+const API=window.HALO_API!=null?String(window.HALO_API):null;let UID=null,modelFc=null;
 let days={},profile={track:true,cycleLen:28,periodLen:5,lastPeriod:null},demo=false,chat=[],voiceOn=true;
 let dayCol=null,profDoc=null,loaded=false,sample=null,tts=null,dict=null;
 
@@ -339,10 +347,10 @@ function risk(ds){
 function setSync(t){$('#sync').textContent=t}
 function saveLocal(){if(demo)return;try{localStorage.setItem('halo.v1',JSON.stringify({days,profile}))}catch(e){}}
 const queue={};
-function saveDay(ds){const r=rec(ds);r.date=ds;r.updatedAt=Date.now();if(demo){render();return}saveLocal();
+function saveDay(ds){const r=rec(ds);r.date=ds;r.updatedAt=Date.now();if(API!=null){apiSaveDay(ds);render();return}if(demo){render();return}saveLocal();
  if(dayCol&&loaded){queue[ds]=(queue[ds]||Promise.resolve()).then(()=>dayCol.doc(ds).set(JSON.parse(JSON.stringify(r)))).then(()=>setSync('Saved to your account')).catch(()=>setSync('Saved on this device'))}
  render()}
-function saveProf(){if(demo)return;saveLocal();if(profDoc&&loaded){queue._p=(queue._p||Promise.resolve()).then(()=>profDoc.set({...profile})).catch(()=>{})}}
+function saveProf(){if(API!=null){if(UID)api('/profile/'+UID,{method:'POST',body:JSON.stringify({has_cycle:profile.track,cycle_len:profile.cycleLen,last_period_start:profile.lastPeriod})}).then(refreshFc).catch(()=>{});return}if(demo)return;saveLocal();if(profDoc&&loaded){queue._p=(queue._p||Promise.resolve()).then(()=>profDoc.set({...profile})).catch(()=>{})}}
 
 function makeDemo(){
  const t=today();let seed=11;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
@@ -362,6 +370,7 @@ function startOwn(){demo=false;days={};profile={track:true,cycleLen:28,periodLen
  if(dayCol&&loaded)saveProf();render();}
 
 async function initStore(){
+ if(API!=null)return initApi();
  try{const s=localStorage.getItem('halo.v1');if(s){const o=JSON.parse(s);days=o.days||{};profile={...profile,...(o.profile||{})}}}catch(e){}
  if(!Object.keys(days).length)makeDemo();else chat=[{r:'a',t:'Welcome back. How are you feeling today?'}];
  setSync(demo?'Sample month':'Saved on this device');render();
@@ -407,6 +416,9 @@ function render(){
  $('#lvl').textContent=['Clear','Cloudy','Stormy'][k.lv];
  $('#score').textContent=`Risk ${k.s} / 100 · ${['go gently, enjoy it','keep meds close','plan a softer day'][k.lv]}`;
  $('#reasons').innerHTML=k.R.length?k.R.map(([i,l])=>`<span class="tag">${ic(i)}${esc(l)}</span>`).join(''):'<span class="mute small">Nothing flagged yet</span>';
+ if(API!=null&&modelFc){const lv={clear:0,cloudy:1,stormy:2}[modelFc.level]||0;$('#orb').innerHTML=orbSVG(lv);$('#lvl').textContent=['Clear','Cloudy','Stormy'][lv];
+  $('#todayLbl').textContent='Tomorrow · your model';$('#score').textContent=`${Math.round(modelFc.p*100)}% chance of a migraine tomorrow`;
+  $('#reasons').innerHTML=(modelFc.reasons||[]).map(r=>`<span class="tag">${ic(RIC[r.factor]||'star')}${esc(r.label)}</span>`).join('')||'<span class="mute small">Nothing flagged</span>'}
  $('#fc').innerHTML=[0,1,2].map(n=>{const ds=addD(t,n),q=risk(ds);const nm=n?n==1?'Tomorrow':pd(ds).toLocaleDateString(undefined,{weekday:'short'}):'Today';
   return `<div>${orbSVG(q.lv,1).replace('<svg','<svg width="34" height="34"')}${esc(nm)}</div>`}).join('');
  const c=cycleDay(t);$('#cycCard').hidden=!profile.track;
@@ -489,8 +501,12 @@ $('#cPlus').onclick=()=>{profile.cycleLen=clamp(profile.cycleLen+1,21,40);savePr
 $('#lpDate').onchange=e=>{if(/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)){profile.lastPeriod=e.target.value;saveProf();render()}};
 $('#copyData').onclick=()=>{navigator.clipboard.writeText(JSON.stringify({profile,days},null,1)).then(()=>$('#setMsg').textContent='Copied.',()=>$('#setMsg').textContent='Copy was blocked here.')};
 let wipeArm=false;$('#wipe').onclick=()=>{if(!wipeArm){wipeArm=true;$('#wipe').textContent='Tap again to erase';return}wipeArm=false;$('#wipe').textContent='Erase everything';
+ if(API!=null){try{localStorage.removeItem('halo.uid')}catch(e){}location.reload();return}
  if(dayCol&&loaded&&!demo)Object.keys(days).forEach(k=>dayCol.doc(k).delete().catch(()=>{}));startOwn();$('#setMsg').textContent='Erased.';drawSet()};
 $('#startOwn').onclick=startOwn;
+$('#fbOpen').onclick=()=>$('#openSet').click();
+$('#fbSend').onclick=()=>{const t=$('#fbText').value.trim();if(!t){$('#fbMsg').textContent='Write a few words first.';return}
+ api('/feedback',{method:'POST',body:JSON.stringify({user_id:UID,text:t})}).then(()=>{$('#fbText').value='';$('#fbMsg').textContent='Thank you, sent to the team.'}).catch(()=>{$('#fbMsg').textContent='Could not send. Try again in a moment.'})};
 
 /* ---------- talking ---------- */
 let listening=false,buf='',part='';
@@ -542,7 +558,7 @@ function applyUpd(ds,u){const r=rec(ds),sv=[];if(!u||typeof u!=='object')return 
  return sv}
 
 let busy=false;
-async function send(text){if(busy)return;busy=true;
+async function send(text){if(API!=null)return sendApi(text);if(busy)return;busy=true;
  chat.push({r:'u',t:text});chat.push({r:'w'});renderChat();
  const t=today(),c=cycleDay(t);let res;
  const ctx={today:t,weekday:pd(t).toLocaleDateString('en',{weekday:'long'}),todayRecord:days[t]||{},yesterdayRecord:days[addD(t,-1)]||{},cycleDay:c,cyclePhase:c?phase(c):null,recentChat:chat.filter(m=>m.t).slice(-7,-1).map(m=>({who:m.r==='u'?'person':'halo',text:m.t})),said:text};
@@ -559,15 +575,66 @@ async function send(text){if(busy)return;busy=true;
  if(voiceOn&&tts)tts.speak(reply).catch(()=>{});
 }
 
-initStore();
-use('sample').then(s=>{sample=s});
-use('tts').then(t=>{tts=t;if(!t)$('#voiceTog').hidden=true});
-use('dictation').then(d=>{dict=d;if(!d){micUI();return}
+/* ---------- backend mode (served by the Halo API, e.g. on Render) ---------- */
+const RIC={short_sleep:'moon',letdown:'wave',high_stress:'bolt',long_fast:'plate',alcohol2:'glass',pressure_drop:'fog',ac_cold:'sun',caf_withdrawal:'cup',aged_food:'plate',peri_tomorrow:'drop',prodrome_any:'yawn',chocolate:'cookie',exercise:'pulse'};
+const SLAB={sleep_hrs:['moon','Sleep'],sleep_q:['moon','Sleep'],stress:['bolt','Stress'],caffeine:['cup','Coffee'],alcohol:['glass','Drinks'],exercise:['pulse','Exercise'],screen_hrs:['screen','Screens'],skipped_meal:['plate','Meals'],period:['drop','Period'],prodrome:['yawn','Early signs'],in_ac:['sun','Air-con'],note:['star','Note'],migraine:['bolt','Migraine'],'migraine-free':['star','Migraine-free'],meal:['plate','Meal'],'meal photo':['plate','Meal photo'],city:['sun','Location'],has_cycle:['drop','Cycle'],typical_sleep_hrs:['moon','Usual sleep'],typical_caffeine_cups:['cup','Usual coffee'],works_in_ac:['sun','Air-con'],migraine_days_per_month:['chart','Migraine days'],self_reported_triggers:['eye','Your triggers']};
+function api(path,o={}){return fetch(API+path,{headers:{'Content-Type':'application/json'},...o}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})}
+function fromApi(o){days={};
+ (o.days||[]).forEach(r=>{const d={date:r.date,sleepHrs:r.sleep_hrs,sleepQ:r.sleep_q,stress:r.stress,caffeine:r.caffeine,alcohol:r.alcohol,exercise:r.exercise,skippedMeal:r.skipped_meal,period:r.period,prodrome:r.prodrome||[],note:r.note};
+  if(r.screen_hrs!=null)d.screenHeavy=r.screen_hrs>=4;Object.keys(d).forEach(k=>d[k]==null&&delete d[k]);days[r.date]=d});
+ (o.attacks||[]).forEach(a=>{rec(a.onset_date).attack={severity:a.severity||2,aura:!!a.aura,relief:a.relief,meds:(a.meds||[]).map(m=>({name:String(m.name),type:m.type}))}});
+ const p=o.profile||{};profile={...profile,track:p.has_cycle===true,cycleLen:typeof p.cycle_len==='number'?p.cycle_len:28,lastPeriod:/^\d{4}-\d{2}-\d{2}$/.test(p.last_period_start||'')?p.last_period_start:null}}
+function toApi(r){const o={sleep_hrs:r.sleepHrs,sleep_q:r.sleepQ,stress:r.stress,caffeine:r.caffeine,alcohol:r.alcohol,exercise:r.exercise,skipped_meal:r.skippedMeal,period:r.period,prodrome:r.prodrome,note:r.note};
+ if(r.screenHeavy!=null)o.screen_hrs=r.screenHeavy?5:1;return o}
+function refreshFc(){if(UID)api('/forecast/'+UID).then(f=>{modelFc=f;render()}).catch(()=>{})}
+function reloadDays(){return UID?api('/days/'+UID).then(o=>{fromApi(o);render()}).catch(()=>{}):Promise.resolve()}
+function apiSaveDay(ds){if(!UID)return;const r=days[ds]||{};
+ api(`/days/${UID}/${ds}`,{method:'PUT',body:JSON.stringify({day:toApi(r),attack:r.attack||null})}).then(()=>{setSync('Saved to your account');refreshFc()}).catch(()=>setSync('Not saved: server not reachable'))}
+async function initApi(){demo=false;chat=[];setSync('Connecting…');render();
+ let uid=null;try{uid=localStorage.getItem('halo.uid')}catch(e){}
+ try{
+  if(uid){const r=await fetch(API+'/days/'+uid);if(r.status===404)uid=null;else{const o=await r.json();fromApi(o);
+   chat=[{r:'a',t:o.onboarding_done?'Welcome back. How are you feeling today?':'Let’s finish setting up. Say hi to carry on.'}]}}
+  if(!uid){const r=await api('/users',{method:'POST'});uid=r.user_id;try{localStorage.setItem('halo.uid',uid)}catch(e){}
+   chat=[{r:'a',t:r.reply}];go('talk')}
+  UID=uid;setSync('Saved to your account');render();refreshFc();
+ }catch(e){setSync('Server not reachable. Is it waking up? Refresh in a minute.')}}
+function savedChips(list){const seen=new Set();return (list||[]).map(x=>SLAB[x]||['star',String(x).replace(/_/g,' ')]).filter(([,l])=>!seen.has(l)&&seen.add(l))}
+async function sendApi(text,photo){if(busy||!UID)return;busy=true;
+ chat.push({r:'u',t:text||(photo?'(meal photo)':'')});chat.push({r:'w'});renderChat();let res;
+ try{if(photo){const fd=new FormData();fd.append('user_id',UID);fd.append('text',text||'');fd.append('photo',photo);
+   res=await fetch(API+'/chat/photo',{method:'POST',body:fd}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})}
+  else res=await api('/chat',{method:'POST',body:JSON.stringify({user_id:UID,text})})}
+ catch(e){res={reply:'Sorry, I couldn’t reach the server. Try again in a moment.',saved:[]}}
+ const reply=String(res.reply||'Noted.');
+ chat.pop();chat.push({r:'a',t:reply,s:savedChips(res.saved)});if(chat.length>40)chat=chat.slice(-40);
+ renderChat();busy=false;
+ if(voiceOn&&tts)tts.speak(reply).catch(()=>{});
+ if((res.saved||[]).length){await reloadDays();refreshFc()}}
+$('#photo').onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)sendApi($('#inp').value.trim(),f).then(()=>{$('#inp').value=''})};
+function webDictation(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;let r=null;const cb={p(){},f(){},s(){}};
+ return{onPartial:f=>{cb.p=f},onFinal:f=>{cb.f=f},onState:f=>{cb.s=f},
+  start(){r=new SR();r.lang=navigator.language||'en-US';r.interimResults=true;r.continuous=false;
+   r.onresult=e=>{let fin='',mid='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)fin+=t;else mid+=t}if(mid)cb.p({text:mid});if(fin)cb.f({text:fin})};
+   r.onerror=e=>{if(e.error==='not-allowed')$('#live').textContent='Microphone blocked: allow it in the browser, or type'};
+   r.onend=()=>cb.s({state:'idle'});r.start();cb.s({state:'listening'});return Promise.resolve()},
+  stop(){try{r&&r.stop()}catch(e){}return Promise.resolve()}}}
+function webTTS(){if(!('speechSynthesis' in window))return null;
+ return{speak:t=>new Promise(res=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.onend=res;u.onerror=res;speechSynthesis.speak(u)}),stop:()=>speechSynthesis.cancel()}}
+function setupDict(d){dict=d;if(!d){micUI();return}
  d.onPartial(({text})=>{part=text;$('#live').textContent=(buf+' '+part).trim()});
  d.onFinal(({text})=>{buf=(buf+' '+text).trim();part='';$('#live').textContent=buf});
  d.onState(({state})=>{listening=state==='listening';if(listening)$('#live').textContent='Listening…';
   if(state==='idle'){const s=(buf+' '+part).trim();buf='';part='';$('#live').textContent='';if(s)send(s)}micUI()});
- micUI()});
+ micUI()}
+
+initStore();
+if(API!=null){$('#fbBox').hidden=false;$('#fbOpen').hidden=false;tts=webTTS();if(!tts)$('#voiceTog').hidden=true;setupDict(webDictation());$('#camBtn').hidden=false}
+else{
+use('sample').then(s=>{sample=s});
+use('tts').then(t=>{tts=t;if(!t)$('#voiceTog').hidden=true});
+use('dictation').then(setupDict);
+}
 }
 </script>
 </body>

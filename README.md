@@ -14,22 +14,45 @@ North-star outcome: **fewer monthly migraine days and less disability (MIDAS)**,
 ## Project layout
 
 ```
-web/index.html          front-end prototype (one self-contained page)
+web/index.html          the app (one self-contained page; served by the backend at /)
+render.yaml             one-click Render deployment
 backend/                Python service: voice/chat harness, meal photos, weather, ML models, API
   └─ README.md          architecture, model results, API, what's needed before real users
 docs/research-notes.md  science, patient experience, trigger evidence, sources
 docs/ml-plan.md         modelling roadmap (forecasting, triggers, wearables)
 ```
 
-**Backend quick start:** `cd backend && pip install -r requirements.txt && python -m pytest -q tests`.
-See [backend/README.md](backend/README.md).
+## Deploy the MVP (Render, about 5 minutes)
 
-The front end doesn't call the backend yet. Connecting it means pointing the Talk tab at `POST /chat`,
-and the Today and Patterns tabs at `/forecast` and `/triggers`.
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/ashandilgith/neural_tea)
 
-## Running the prototype
+1. Click the button and sign in to Render. It reads `render.yaml` and sets up one web service.
+2. When asked, paste:
+   - `OPENAI_API_KEY`: your OpenAI key. It stays on the server and never reaches the app or the repo.
+   - `HALO_ADMIN_TOKEN`: a password you choose for the admin dashboard.
+3. Click **Apply**. The first build takes about 5 minutes: it installs packages and trains a starter model on simulated data.
+4. Open `https://<your-service>.onrender.com`:
+   - `/`: the app. Share this link with testers. Each phone or browser becomes its own user and starts with a short setup chat.
+   - `/admin`: token use, estimated cost and activity per user, plus testers' feedback. It needs the admin password.
+   - `/health`: shows which model provider is active.
 
-The published version runs as a Claude artifact, which provides these platform capabilities:
+The blueprint uses Render's Starter plan with a 1 GB disk, so diaries survive restarts. For a throwaway demo, set
+`plan: free` and remove the `disk` block in `render.yaml`. Data then resets whenever the service restarts or
+sleeps.
+
+**What testers get:** talk or type to Halo (speech uses the phone's own voice features: Chrome and Android work
+best; on iPhone use Safari), take meal photos, tap factors on the Today screen, see tomorrow's forecast from the
+model, and send feedback from Settings. Each user is capped at `HALO_USER_DAILY_TOKENS` per day (default 150k) to
+protect your bill.
+
+**Run locally:** `cd backend && pip install -r requirements.txt && python -m scripts.train_population --synthetic 150 && OPENAI_API_KEY=sk-... HALO_ADMIN_TOKEN=pick-one uvicorn halo.api:app`, then open http://localhost:8000.
+Tests: `python -m pytest -q tests`. More detail: [backend/README.md](backend/README.md).
+
+## Two ways the front end runs
+
+`web/index.html` detects where it is running:
+- **Served by the backend** (Render or local): chat, storage and forecasts go to the API, and speech uses the browser's Web Speech API.
+- **As a Claude artifact:** it uses the platform's capabilities instead:
 
 | Capability | Used for | Without it |
 |---|---|---|
@@ -37,14 +60,6 @@ The published version runs as a Claude artifact, which provides these platform c
 | `sample` | Claude turns speech into diary JSON and writes the reply | regex fallback parser |
 | `tts` | spoken replies | text only |
 | `db` + `user` | private per-user storage | `localStorage` |
-
-Opened as a plain file (`web/index.html`), the page still works, falling back to typing, the rule-based parser and on-device storage.
-
-**To deploy outside Claude**, replace those four with your own stack, for example:
-- Speech: Web Speech API, Whisper or Deepgram
-- Language model: any LLM API behind your own backend (never expose keys in the page)
-- Voice output: `speechSynthesis` or a TTS API
-- Storage: Supabase, Firebase or Postgres, with per-user row security
 
 ## Data model (one document per user per day)
 

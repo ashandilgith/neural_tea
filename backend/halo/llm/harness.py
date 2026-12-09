@@ -10,6 +10,7 @@ import re
 from datetime import date, datetime
 from typing import Any, Callable
 
+from ..config import settings
 from ..db import DB
 from .prompts import daily_prompt, onboarding_prompt
 from .tools import DAILY_TOOLS, ONBOARDING_TOOLS, ToolRunner, unknown_days
@@ -18,6 +19,8 @@ RED_FLAGS = re.compile(
     r"worst headache (of my life|ever)|thunderclap|can'?t (move|feel) (my )?(arm|leg|face|one side)|"
     r"(face|arm|leg) (is )?(numb|drooping|weak)|slurr|can'?t (speak|talk|get words)|confus|passed out|faint|"
     r"stiff neck.*fever|fever.*stiff neck|hit my head|head injury|aura.*(hours|all day)", re.I)
+CAP_REPLY = ("I've reached today's chat limit for your account, but your taps on the Today screen still save. "
+             "Talk to you tomorrow.")
 URGENT_REPLY = ("That could be serious and needs a doctor now. Please call your local emergency number "
                 "or go to the emergency room straight away, and don't drive yourself.")
 
@@ -29,6 +32,13 @@ class Harness:
         self.db, self.llm = db, llm
         self.forecast_fn, self.geocode_fn, self.vision_fn = forecast_fn, geocode_fn, vision_fn
         self.max_rounds = max_rounds
+
+    def _record(self, uid: str, resp: dict, purpose: str) -> None:
+        u = resp.get("usage") or {}
+        model = resp.get("model") or "unknown"
+        tin, tout = int(u.get("input_tokens") or 0), int(u.get("output_tokens") or 0)
+        self.db.add_usage(uid, getattr(self.llm, "provider", "unknown"), model, purpose, tin, tout,
+                          settings.cost(model, tin, tout))
 
     def _history(self, uid: str, mode: str, n: int = 12) -> list[dict]:
         msgs = []
@@ -57,6 +67,9 @@ class Harness:
             self.db.add_chat(uid, "assistant", URGENT_REPLY, "urgent")
             return {"reply": URGENT_REPLY, "mode": "urgent", "urgent": True, "saved": []}
 
+        if settings.user_daily_tokens and self.db.tokens_today(uid) >= settings.user_daily_tokens:
+            return {"reply": CAP_REPLY, "mode": "capped", "urgent": False, "saved": []}
+
         mode = "daily" if user["onboarding_done"] else "onboarding"
         runner = ToolRunner(self.db, uid, today,
                             forecast_fn=(lambda: self.forecast_fn(uid)) if self.forecast_fn else None,
@@ -64,6 +77,9 @@ class Harness:
         meal_note = None
         if image is not None and self.vision_fn:
             meal = self.vision_fn(image, image_type, taken_at=now)
+            usage = meal.pop("_resp", None)
+            if usage:
+                self._record(uid, usage, "vision")
             if meal.get("is_food", True):
                 self.db.add_meal(uid, meal.get("date", today.isoformat()), meal.get("time"), "photo",
                                  meal.get("summary"), meal)
@@ -87,6 +103,7 @@ class Harness:
         reply_parts: list[str] = []
         for _ in range(self.max_rounds):
             resp = self.llm.create(system=system, messages=messages, tools=tools)
+            self._record(uid, resp, mode)
             blocks = resp["content"]
             reply_parts = [b["text"] for b in blocks if b["type"] == "text" and b.get("text", "").strip()]
             uses = [b for b in blocks if b["type"] == "tool_use"]

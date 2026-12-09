@@ -51,7 +51,7 @@ def onboarding_prior(profile: dict) -> dict:
             if re.search(pattern, text.lower()):
                 for feat, share in targets.items():
                     mu[feat] = max(mu[feat], SHRINK * conf * share * MAX_PRIOR_EFFECT * 2)
-    if not profile.get("has_cycle"):
+    if profile.get("has_cycle") is not True:
         mu["peri_tomorrow"] = 0.0
     # y side only if given; "skip" or "not sure" falls back to a typical episodic value
     try:
