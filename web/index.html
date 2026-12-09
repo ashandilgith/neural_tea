@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Halo migraine diary</title>
+<meta name="claude:search" content="A mobile-first migraine diary you talk to instead of typing. A voice companion turns what you say into a daily log of sleep, stress, food, cycle and attacks, then shows a brain-weather forecast, a cycle ring and a list of likely triggers. Game-like and icon-led, like a fitness or weather app, in a calm dark theme.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: gentle, playful coach; calm for light-sensitive eyes
+   IDEA: a weather app for your brain crossed with fitness-app rings and streaks
+   PICTURE: big sky orb (clear / cloudy / storm) + cycle bead ring
+   COLOUR and TYPE: dim forest ink, mint / sand / coral risk, rose for cycle; Nunito rounded
+   LAYOUT: one phone column, icon grids, bottom tab bar with a central mic */
+:root{color-scheme:dark;--bg:#0f1c1b;--card:#172928;--card2:#203634;--line:#2c4543;--ink:#f3efe6;--mute:#a7b7b1;--mint:#7fdcb7;--sand:#f3c46a;--coral:#ff7a5c;--rose:#f291a8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+h1,h2,h3{margin:0;line-height:1.1;font-weight:900}
+.app{max-width:460px;margin:0 auto;padding:16px 16px 118px;min-height:100dvh}
+.card{background:var(--card);border-radius:24px;padding:18px;margin-top:14px}
+.mute{color:var(--mute)}.small{font-size:13px}
+.sec{font-size:18px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+<symbol id="bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+<symbol id="wave" viewBox="0 0 24 24"><path d="M2 9c3 0 3-4 6-4s3 8 6 8 3-4 8-4M2 18h20"/></symbol>
+<symbol id="plate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/></symbol>
+<symbol id="glass" viewBox="0 0 24 24"><path d="M7 3h10l-1 8a4 4 0 0 1-8 0zM12 15v6M8 21h8"/></symbol>
+<symbol id="cup" viewBox="0 0 24 24"><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10h2a2.5 2.5 0 0 1 0 5h-2M8 3v3M12 3v3"/></symbol>
+<symbol id="screen" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+<symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h4l2.5-6 5 12 2.5-6h6"/></symbol>
+<symbol id="drop" viewBox="0 0 24 24"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/></symbol>
+<symbol id="yawn" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="15.5" rx="2.2" ry="2.6"/><path d="M7.5 9.5h3M13.5 9.5h3"/></symbol>
+<symbol id="cookie" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="9.5" r=".8"/><circle cx="15" cy="9" r=".8"/><circle cx="13.5" cy="15" r=".8"/><circle cx="8.5" cy="14.5" r=".8"/></symbol>
+<symbol id="neck" viewBox="0 0 24 24"><circle cx="12" cy="6" r="3.5"/><path d="M10 9.5v3M14 9.5v3M5 21c0-5 3-8.5 7-8.5s7 3.5 7 8.5"/></symbol>
+<symbol id="battery" viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M5.5 10v4"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></symbol>
+<symbol id="fog" viewBox="0 0 24 24"><path d="M3 8h14M6 12h15M3 16h13M8 20h9"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5"/></symbol>
+<symbol id="home" viewBox="0 0 24 24"><circle cx="9" cy="9" r="4"/><path d="M9 2v1.5M2 9h1.5M4 4l1 1M14 4l-1 1M8 20h9a4 4 0 0 0 0-8 5 5 0 0 0-9.5 1.5A3.3 3.3 0 0 0 8 20z"/></symbol>
+<symbol id="chart" viewBox="0 0 24 24"><path d="M5 20V11M11 20V5M17 20v-6M2 20h20"/></symbol>
+<symbol id="pill" viewBox="0 0 24 24"><path d="M10.5 3.5a5 5 0 0 1 7 7l-7 7a5 5 0 0 1-7-7zM7 7l7 7"/></symbol>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6"/></symbol>
+<symbol id="flame" viewBox="0 0 24 24"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z"/></symbol>
+<symbol id="sliders" viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+<symbol id="send" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></symbol>
+<symbol id="star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6L12 16.7 6.6 19.6l1.1-6-4.5-4.2 6.1-.8z"/></symbol>
+<symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+</svg>
+
+<div class="app">
+<style>
+.top{display:flex;align-items:center;gap:10px}
+.top h1{font-size:26px;flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;background:var(--card2);border-radius:99px;padding:8px 12px;font-weight:800;min-height:44px}
+.pill.fl{color:var(--sand)}
+.iconbtn{width:44px;height:44px;border-radius:50%;background:var(--card2);display:grid;place-items:center}
+.banner{display:flex;gap:10px;align-items:center;background:#2a2a1b;border:1px solid #4a4526;color:#f5e3b0;border-radius:16px;padding:10px 12px;margin-top:12px;font-size:14px}
+.banner button{margin-left:auto;background:var(--sand);color:#2a2306;font-weight:800;border-radius:99px;padding:8px 12px;white-space:nowrap}
+.sync{font-size:13px;color:var(--mute);margin-top:4px}
+</style>
+<header class="top">
+  <div style="flex:1"><h1 id="hello">Hello</h1><div class="sync" id="sync">Getting ready…</div></div>
+  <span class="pill fl" title="Check-in streak"><svg class="i"><use href="#flame"/></svg><span id="streak">0</span></span>
+  <button class="iconbtn" id="openSet" aria-label="Settings"><svg class="i"><use href="#sliders"/></svg></button>
+</header>
+<div class="banner" id="demoBar" hidden><svg class="i"><use href="#eye"/></svg><span>Sample month — nothing is saved</span><button id="startOwn">Start my own</button></div>
+
+<!-- TODAY -->
+<section class="view" id="v-today">
+<style>
+.hero{display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:center}
+.orb{width:150px;height:150px}
+.orb svg{width:100%;height:100%;display:block}
+.lvl{font-size:30px}
+.score{font-size:14px;color:var(--mute);margin-top:2px}
+.reasons{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tag{display:inline-flex;align-items:center;gap:5px;background:var(--card2);border-radius:99px;padding:5px 10px 5px 7px;font-size:13px;font-weight:700}
+.tag svg.i{width:16px;height:16px}
+.fc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}
+.fc div{background:var(--card2);border-radius:16px;padding:10px 6px;text-align:center;font-size:13px;font-weight:700}
+.fc svg{width:34px;height:34px;display:block;margin:2px auto 4px}
+.cyc{display:grid;grid-template-columns:128px 1fr;gap:16px;align-items:center}
+.cyc svg{width:128px;height:128px;display:block}
+.cday{font-size:28px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 18px;border-radius:99px;font-weight:800;background:var(--card2)}
+.btn.rose{background:var(--rose);color:#3a0f1b}
+.btn.big{width:100%;font-size:18px;min-height:60px}
+.btn.coral{background:var(--coral);color:#2b0e05}
+.btn.mint{background:var(--mint);color:#06281c}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.chip{display:flex;flex-direction:column;align-items:center;gap:6px;background:var(--card2);border-radius:18px;padding:12px 4px;font-size:12px;font-weight:800;text-align:center;min-height:80px;border:2px solid transparent;transition:transform .15s}
+.chip svg.i{width:28px;height:28px}
+.chip[aria-pressed=true]{border-color:var(--sand);background:#3a3420;color:#ffe6a8}
+.chip.pro[aria-pressed=true]{border-color:var(--rose);background:#3d2530;color:#ffd4df}
+.chip:active{transform:scale(.94)}
+.pop{animation:pop .4s}
+@keyframes pop{50%{transform:scale(1.12)}}
+</style>
+<div class="card">
+  <div class="sec"><h2>Brain weather</h2><span class="mute small" id="todayLbl"></span></div>
+  <div class="hero">
+    <div class="orb" id="orb"></div>
+    <div><div class="lvl" id="lvl">—</div><div class="score" id="score"></div><div class="reasons" id="reasons"></div></div>
+  </div>
+  <div class="fc" id="fc"></div>
+</div>
+
+<div class="card" id="cycCard">
+  <div class="cyc">
+    <div id="ring"></div>
+    <div><div class="mute small">Cycle</div><div class="cday" id="cday">—</div><div id="cphase" class="mute"></div>
+    <button class="btn rose" id="perBtn" style="margin-top:10px"><svg class="i"><use href="#drop"/></svg>Period started</button></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="sec"><h2>Today’s day</h2><span class="mute small">tap what’s true</span></div>
+  <div class="grid4" id="facts"></div>
+</div>
+
+<div class="card">
+  <div class="sec"><h2>Early signs?</h2><span class="mute small">warning, not cause</span></div>
+  <div class="grid4" id="pros"></div>
+</div>
+
+<div style="display:grid;gap:10px;margin-top:16px">
+  <button class="btn big coral" id="attackBtn"><svg class="i"><use href="#bolt"/></svg><span id="attackLbl">Migraine now</span></button>
+  <button class="btn big mint" id="talkBtn"><svg class="i"><use href="#mic"/></svg>Talk to Halo</button>
+</div>
+</section>
+
+<!-- TALK -->
+<section class="view" id="v-talk" hidden>
+<style>
+.msgs{display:flex;flex-direction:column;gap:10px;margin-top:14px;padding-bottom:230px}
+.b{max-width:85%;padding:12px 15px;border-radius:20px;font-size:16px}
+.b.u{align-self:flex-end;background:var(--card2);border-bottom-right-radius:6px}
+.b.a{align-self:flex-start;background:#1e3b33;border-bottom-left-radius:6px}
+.saved{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.saved .tag{background:#123026;color:var(--mint)}
+.dock{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;width:min(460px,100%);padding:10px 16px 12px;background:linear-gradient(transparent,var(--bg) 26%)}
+.micwrap{display:grid;place-items:center;padding-top:22px}
+.mic{width:96px;height:96px;border-radius:50%;background:var(--mint);color:#06281c;display:grid;place-items:center;position:relative;box-shadow:0 8px 30px #7fdcb744}
+.mic svg.i{width:40px;height:40px}
+.mic.on{background:var(--coral);color:#2b0e05}
+.mic.on::before,.mic.on::after{content:"";position:absolute;inset:-10px;border-radius:50%;border:3px solid var(--coral);animation:ring 1.4s infinite;opacity:0}
+.mic.on::after{animation-delay:.7s}
+@keyframes ring{0%{transform:scale(.85);opacity:.8}100%{transform:scale(1.35);opacity:0}}
+.live{min-height:22px;text-align:center;color:var(--mute);font-size:15px;margin:10px 0 8px}
+.typer{display:flex;gap:8px}
+.typer input{flex:1;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:12px 16px;font-size:16px}
+.typer button{width:48px;height:48px;border-radius:50%;background:var(--card2);display:grid;place-items:center}
+.dots span{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mute);margin:0 2px;animation:bl 1s infinite}
+.dots span:nth-child(2){animation-delay:.2s}.dots span:nth-child(3){animation-delay:.4s}
+@keyframes bl{50%{opacity:.25}}
+</style>
+<div class="card" style="display:flex;align-items:center;gap:12px">
+  <div style="flex:1"><h2 style="font-size:20px">Halo</h2><div class="mute small">Say it like you’d tell a friend. I’ll log it.</div></div>
+  <button class="iconbtn" id="voiceTog" aria-label="Spoken replies on"><svg class="i"><use href="#speaker"/></svg></button>
+</div>
+<div class="msgs" id="msgs"></div>
+<div class="dock" id="dock" hidden>
+  <div class="micwrap"><button class="mic" id="mic" aria-label="Start talking"><svg class="i"><use href="#mic"/></svg></button></div>
+  <div class="live" id="live">Tap and talk</div>
+  <form class="typer" id="typer"><input id="inp" placeholder="…or type here" autocomplete="off" aria-label="Message"><button aria-label="Send"><svg class="i"><use href="#send"/></svg></button></form>
+</div>
+</section>
+
+<!-- PATTERNS -->
+<section class="view" id="v-pat" hidden>
+<style>
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cal div{aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;background:var(--card2);color:var(--mute);border:2px solid transparent}
+.cal .s1{background:#5a4a24;color:#ffe2a0}.cal .s2{background:#8a4a2c;color:#ffe0d2}.cal .s3{background:var(--coral);color:#2b0e05}
+.cal .pd{border-color:var(--rose)}.cal .no{opacity:.35}.cal .td{outline:2px solid var(--ink);outline-offset:1px}
+.leg{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;font-size:13px;color:var(--mute)}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:4px}
+.sus{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.sus:first-of-type{border-top:0}
+.sus .ic{width:44px;height:44px;border-radius:14px;background:var(--card2);display:grid;place-items:center}
+.sus b{display:block}.sus small{color:var(--mute);font-size:13px}
+.pips{display:flex;gap:4px}.pips i{width:12px;height:22px;border-radius:5px;background:var(--card2)}
+.pips i.on{background:var(--coral)}.pips.g i.on{background:var(--mint)}
+.bar{height:16px;background:var(--card2);border-radius:99px;position:relative;overflow:hidden;margin:6px 0 2px}
+.bar span{position:absolute;inset:0 auto 0 0;border-radius:99px}
+.medrow{margin-top:12px}.medrow div:first-child{display:flex;justify-content:space-between;font-weight:800;font-size:15px}
+.badges{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:center}
+.badge{font-size:12px;font-weight:800}
+.badge div{width:58px;height:58px;margin:0 auto 6px;border-radius:50%;display:grid;place-items:center;background:var(--card2);color:var(--mute)}
+.badge.got div{background:var(--sand);color:#2a2306;box-shadow:0 0 0 4px #f3c46a33}
+.badge:not(.got){opacity:.5}
+</style>
+<div class="card">
+  <div class="sec"><h2>Last 4 weeks</h2><span class="mute small" id="calSum"></span></div>
+  <div class="cal" id="cal"></div>
+  <div class="leg"><span><i style="background:var(--coral)"></i>Migraine</span><span><i style="border:2px solid var(--rose)"></i>Period</span><span><i style="background:var(--card2)"></i>Logged</span></div>
+</div>
+<div class="card">
+  <div class="sec"><h2>Suspects</h2><span class="mute small">day of or day before</span></div>
+  <div id="sus"></div>
+</div>
+<div class="card">
+  <div class="sec"><h2>Your warning signs</h2></div>
+  <div id="warn"></div>
+</div>
+<div class="card">
+  <div class="sec"><h2>Pill days</h2><span class="mute small">last 30 days</span></div>
+  <div id="meds"></div>
+</div>
+<div class="card">
+  <div class="sec"><h2>Badges</h2></div>
+  <div class="badges" id="badges"></div>
+</div>
+<p class="mute small" style="margin:16px 4px">Halo spots patterns in your own log. Patterns aren’t proof, and this isn’t medical advice. Take the Pill days view to your doctor.</p>
+</section>
+</div>
+
+<!-- TAB BAR -->
+<style>
+.tabs{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(460px,100%);height:84px;background:#0b1514;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;z-index:5}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;font-weight:800;color:var(--mute);height:100%;justify-content:center}
+.tab[aria-current=page]{color:var(--ink)}
+.tab.mid div{width:62px;height:62px;border-radius:50%;background:var(--mint);color:#06281c;display:grid;place-items:center;margin-top:-30px;box-shadow:0 0 0 6px var(--bg)}
+.tab.mid svg.i{width:30px;height:30px}
+</style>
+<nav class="tabs">
+  <button class="tab" data-v="today" aria-current="page"><svg class="i"><use href="#home"/></svg>Today</button>
+  <button class="tab mid" data-v="talk" aria-label="Talk"><div><svg class="i"><use href="#mic"/></svg></div>Talk</button>
+  <button class="tab" data-v="pat"><svg class="i"><use href="#chart"/></svg>Patterns</button>
+</nav>
+
+<!-- SHEETS -->
+<style>
+.scrim{position:fixed;inset:0;background:#000a;z-index:9;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--card);width:min(460px,100%);border-radius:28px 28px 0 0;padding:20px 18px 28px;max-height:90dvh;overflow:auto}
+.sheet h2{font-size:22px;flex:1}
+.sh{display:flex;align-items:center;margin-bottom:14px}
+.lab{font-weight:800;margin:16px 0 8px}
+.faces{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.face{background:var(--card2);border-radius:18px;padding:10px 4px;font-weight:800;font-size:13px;border:2px solid transparent;display:flex;flex-direction:column;align-items:center;gap:4px}
+.face svg{width:46px;height:46px}
+.face[aria-pressed=true]{border-color:var(--coral);background:#3d2219}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.tg{background:var(--card2);border-radius:99px;padding:10px 14px;font-weight:800;font-size:14px;min-height:44px;border:2px solid transparent}
+.tg[aria-pressed=true]{border-color:var(--mint);background:#123026;color:var(--mint)}
+.step{display:flex;align-items:center;gap:12px}
+.step button{width:44px;height:44px;border-radius:50%;background:var(--card2);font-size:22px;font-weight:900}
+.step b{font-size:22px;min-width:3ch;text-align:center}
+input[type=date]{background:var(--card2);border:0;border-radius:14px;padding:12px;font-size:16px;color-scheme:dark}
+</style>
+<div class="scrim" id="atkSheet" hidden><div class="sheet" role="dialog" aria-label="Log a migraine">
+  <div class="sh"><h2>Migraine today</h2><button class="iconbtn" data-close aria-label="Close"><svg class="i"><use href="#x"/></svg></button></div>
+  <div class="lab">How bad?</div><div class="faces" id="sev"></div>
+  <div class="lab">Aura first?</div><div class="row" id="aura"></div>
+  <div class="lab">Took anything?</div><div class="row" id="medPick"></div>
+  <div class="lab">Did it help?</div><div class="row" id="relief"></div>
+  <div style="display:flex;gap:10px;margin-top:22px"><button class="btn" id="atkDel" style="flex:1">No migraine</button><button class="btn coral" id="atkSave" style="flex:2">Save</button></div>
+</div></div>
+
+<div class="scrim" id="setSheet" hidden><div class="sheet" role="dialog" aria-label="Settings">
+  <div class="sh"><h2>Settings</h2><button class="iconbtn" data-close aria-label="Close"><svg class="i"><use href="#x"/></svg></button></div>
+  <div class="lab">Track my cycle</div><div class="row"><button class="tg" id="trackTog">On</button></div>
+  <div id="cycSet"><div class="lab">Cycle length</div><div class="step"><button id="cMinus" aria-label="Shorter">−</button><b id="cLen">28</b><span class="mute">days</span><button id="cPlus" aria-label="Longer">+</button></div>
+  <div class="lab">Last period started</div><input type="date" id="lpDate"></div>
+  <div class="lab">My data</div><div class="row"><button class="tg" id="copyData">Copy as JSON</button><button class="tg" id="wipe">Erase everything</button></div>
+  <p class="mute small" id="setMsg"></p>
+</div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ic=(n,c='i')=>`<svg class="${c}"><use href="#${n}"/></svg>`;
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const today=()=>ymd(new Date());
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ymd(d)};
+const diffD=(a,b)=>Math.round((pd(a)-pd(b))/864e5);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const use=n=>(window.claude&&claude.use)?claude.use(n).catch(()=>null):Promise.resolve(null);
+
+let days={},profile={track:true,cycleLen:28,periodLen:5,lastPeriod:null},demo=false,chat=[],voiceOn=true;
+let dayCol=null,profDoc=null,loaded=false,sample=null,tts=null,dict=null;
+
+const FACT=[
+ {k:'sleep',ic:'moon',l:'Short sleep',t:r=>r.sleepHrs<6||r.sleepQ<=2,set:(r,on)=>{if(on){r.sleepQ=1;if(!(r.sleepHrs<6))r.sleepHrs=5}else{r.sleepQ=4;if(r.sleepHrs<6)delete r.sleepHrs}}},
+ {k:'stress',ic:'bolt',l:'Stressed',t:r=>r.stress>=2,set:(r,on)=>r.stress=on?2:0},
+ {k:'meal',ic:'plate',l:'Missed meal',t:r=>!!r.skippedMeal,set:(r,on)=>r.skippedMeal=on},
+ {k:'alcohol',ic:'glass',l:'Drinks',t:r=>r.alcohol>0,set:(r,on)=>r.alcohol=on?1:0},
+ {k:'caffeine',ic:'cup',l:'3+ coffees',t:r=>r.caffeine>=3,set:(r,on)=>r.caffeine=on?3:1},
+ {k:'screen',ic:'screen',l:'Screens',t:r=>!!r.screenHeavy,set:(r,on)=>r.screenHeavy=on},
+ {k:'exercise',ic:'pulse',l:'Moved',t:r=>!!r.exercise,set:(r,on)=>r.exercise=on,good:1},
+ {k:'period',ic:'drop',l:'Period',t:r=>!!r.period,set:(r,on)=>{r.period=on;if(on){const c=cycleDay(today());if(!c||c>profile.periodLen){profile.lastPeriod=today();saveProf()}}}}];
+const PRO=[{k:'yawning',ic:'yawn',l:'Yawning'},{k:'cravings',ic:'cookie',l:'Cravings'},{k:'neck',ic:'neck',l:'Stiff neck'},{k:'tired',ic:'battery',l:'Wiped out'},{k:'light',ic:'sun',l:'Light hurts'},{k:'focus',ic:'fog',l:'Foggy'}];
+const SUS=[
+ {ic:'moon',l:'Short sleep',t:r=>r.sleepHrs<6||r.sleepQ<=2},
+ {ic:'wave',l:'Stress let-down',t:(r,ds)=>{const y=days[addD(ds,-1)];return !!y&&y.stress>=2&&r.stress!=null&&r.stress<=1}},
+ {ic:'bolt',l:'High stress',t:r=>r.stress>=2},
+ {ic:'plate',l:'Missed meal',t:r=>!!r.skippedMeal},
+ {ic:'glass',l:'Alcohol',t:r=>r.alcohol>0},
+ {ic:'cup',l:'3+ coffees',t:r=>r.caffeine>=3},
+ {ic:'screen',l:'Long screen time',t:r=>!!r.screenHeavy},
+ {ic:'drop',l:'Cycle window',t:(r,ds)=>{const c=cycleDay(ds);return !!c&&peri(c)}},
+ {ic:'pulse',l:'Exercise',t:r=>!!r.exercise,good:1}];
+const MEDS=[['Triptan','triptan'],['Gepant','gepant'],['Ibuprofen','nsaid'],['Paracetamol','paracetamol'],['Combo pill','combo'],['Other','other']];
+const MEDT=['triptan','gepant','nsaid','paracetamol','combo','opioid','ergot','other'];
+
+function cycleDay(ds){if(!profile.track||!profile.lastPeriod)return null;const L=profile.cycleLen,n=diffD(ds,profile.lastPeriod);return((n%L)+L)%L+1}
+function peri(c){return c<=3||c>=profile.cycleLen-1}
+function phase(c){const L=profile.cycleLen;return c<=profile.periodLen?'Period':c<=L/2-2?'Follicular':c<=L/2+1?'Ovulation':'Luteal'}
+function rec(ds){return days[ds]||(days[ds]={date:ds})}
+function attacksIn(ds,n){let a=0;for(let i=1;i<=n;i++){const r=days[addD(ds,-i)];if(r&&r.attack)a++}return a}
+
+function risk(ds){
+ const r=days[ds]||{},y=days[addD(ds,-1)]||{},R=[];let s=8;
+ const a=attacksIn(ds,30);s+=Math.min(28,a*3);if(a>=4)R.push(['chart','Busy month']);
+ const c=cycleDay(ds);if(c&&peri(c)){s+=26;R.push(['drop','Cycle window'])}
+ if(r.sleepHrs<6||r.sleepQ<=2){s+=12;R.push(['moon','Short sleep'])}
+ if(y.stress>=2&&r.stress!=null&&r.stress<=1){s+=14;R.push(['wave','Stress let-down'])}else if(r.stress>=2){s+=6;R.push(['bolt','Stress'])}
+ if(r.skippedMeal){s+=8;R.push(['plate','Missed meal'])}
+ if((y.alcohol||0)+(r.alcohol||0)>=2){s+=6;R.push(['glass','Drinks'])}
+ const p=(r.prodrome||[]).length;if(p){s+=Math.min(24,p*9);R.push(['yawn','Early signs'])}
+ s=Math.min(95,Math.round(s));return{s,R,lv:s<35?0:s<60?1:2};
+}
+
+/* ---------- storage ---------- */
+function setSync(t){$('#sync').textContent=t}
+function saveLocal(){if(demo)return;try{localStorage.setItem('halo.v1',JSON.stringify({days,profile}))}catch(e){}}
+const queue={};
+function saveDay(ds){const r=rec(ds);r.date=ds;r.updatedAt=Date.now();if(demo){render();return}saveLocal();
+ if(dayCol&&loaded){queue[ds]=(queue[ds]||Promise.resolve()).then(()=>dayCol.doc(ds).set(JSON.parse(JSON.stringify(r)))).then(()=>setSync('Saved to your account')).catch(()=>setSync('Saved on this device'))}
+ render()}
+function saveProf(){if(demo)return;saveLocal();if(profDoc&&loaded){queue._p=(queue._p||Promise.resolve()).then(()=>profDoc.set({...profile})).catch(()=>{})}}
+
+function makeDemo(){
+ const t=today();let seed=11;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+ profile={...profile,track:true,cycleLen:28,lastPeriod:addD(t,-25)};const d={};days=d;
+ for(let i=34;i>=1;i--){const ds=addD(t,-i);if(rnd()<.1)continue;const c=cycleDay(ds);
+  d[ds]={date:ds,sleepHrs:+(5+rnd()*3.5).toFixed(1),stress:Math.floor(rnd()*4),skippedMeal:rnd()<.15,alcohol:rnd()<.13?1+Math.floor(rnd()*2):0,caffeine:1+Math.floor(rnd()*3),screenHeavy:rnd()<.3,exercise:rnd()<.35,period:c<=5,prodrome:[]}}
+ Object.keys(d).sort().forEach(ds=>{const r=d[ds],y=d[addD(ds,-1)],c=cycleDay(ds);let p=.04;
+  if(peri(c))p+=.5;if(r.sleepHrs<6)p+=.22;if(y&&y.stress>=2&&r.stress<=1)p+=.3;if(r.skippedMeal)p+=.15;if(r.exercise)p-=.03;
+  if(rnd()<p){const tr=rnd()<.65;r.attack={severity:1+Math.floor(rnd()*3),aura:rnd()<.2,meds:[{name:tr?'Sumatriptan':'Ibuprofen',type:tr?'triptan':'nsaid'}],relief:1+Math.floor(rnd()*3)};
+   const tgt=y||r;tgt.prodrome=[...new Set([...(tgt.prodrome||[]),...['yawning','cravings','neck','tired'].filter(()=>rnd()<.45)])]}});
+ const y=d[addD(t,-1)]||(d[addD(t,-1)]={date:addD(t,-1)});y.stress=3;delete y.attack;
+ d[t]={date:t,sleepHrs:5.5,stress:1,caffeine:2,prodrome:['yawning']};
+ chat=[{r:'a',t:'This is a sample month so you can see how it works. Tell me how you slept, how stressed you are, or if a migraine is starting.'}];
+ demo=true;
+}
+function startOwn(){demo=false;days={};profile={track:true,cycleLen:28,periodLen:5,lastPeriod:null};chat=[{r:'a',t:'Fresh start. How did you sleep last night?'}];saveLocal();
+ if(dayCol&&loaded)saveProf();render();}
+
+async function initStore(){
+ try{const s=localStorage.getItem('halo.v1');if(s){const o=JSON.parse(s);days=o.days||{};profile={...profile,...(o.profile||{})}}}catch(e){}
+ if(!Object.keys(days).length)makeDemo();else chat=[{r:'a',t:'Welcome back. How are you feeling today?'}];
+ setSync(demo?'Sample month':'Saved on this device');render();
+ const [db,user]=await Promise.all([use('db'),use('user')]);
+ if(!db||!user)return;
+ try{const id=await user.id();dayCol=db.collection('data/users/'+id+'/lists/days');profDoc=db.collection('data/users/'+id).doc('profile')}catch(e){return}
+ const tm=setTimeout(()=>setSync(demo?'Sample month':'Saved on this device'),10000);
+ try{const [ds,ps]=await Promise.all([dayCol.get(),profDoc.get()]);clearTimeout(tm);loaded=true;
+  const remote={};ds.docs.forEach(s=>{const v=s.data();if(v&&v.date)remote[v.date]=JSON.parse(JSON.stringify(v))});
+  if(Object.keys(remote).length||ps.exists){if(demo){demo=false;chat=[{r:'a',t:'Welcome back. How are you feeling today?'}]}days=remote;if(ps.exists)profile={...profile,...ps.data()};saveLocal()}
+  else if(!demo){Object.keys(days).forEach(k=>saveDay(k));saveProf()}
+  setSync(demo?'Sample month':'Saved to your account');render();
+ }catch(e){clearTimeout(tm)}
+}
+
+/* ---------- pictures ---------- */
+function orbSVG(lv,small){
+ const sky=[['#2f7d66','#8fe3c3'],['#4d5a55','#c9b27a'],['#3b2430','#c4583f']][lv];const id='g'+lv+(small?'s':'');
+ let g=`<defs><radialGradient id="${id}" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="${sky[1]}"/><stop offset="1" stop-color="${sky[0]}"/></radialGradient></defs><circle cx="100" cy="100" r="96" fill="url(#${id})"/>`;
+ g+=`<circle cx="${lv?78:100}" cy="${lv?78:96}" r="${lv?28:38}" fill="#ffe8a3" opacity="${lv==2?.35:1}"><animate attributeName="r" values="${lv?'28;30;28':'38;41;38'}" dur="4s" repeatCount="indefinite"/></circle>`;
+ if(lv>=1)g+=`<g fill="${lv==2?'#8b8f9c':'#eef2ee'}"><circle cx="88" cy="112" r="24"/><circle cx="118" cy="100" r="30"/><circle cx="144" cy="118" r="18"/><rect x="64" y="112" width="98" height="26" rx="13"/></g><g fill="#00000022"><rect x="70" y="130" width="86" height="8" rx="4"/></g>`;
+ if(lv==2)g+=`<path d="M114 136 100 160h12l-6 22 22-32h-13l8-14z" fill="#ffd36e"/><g stroke="#a8c7ff" stroke-width="4" stroke-linecap="round"><path d="M80 148l-5 12M140 146l-5 12"/></g>`;
+ return `<svg viewBox="0 0 200 200" role="img" aria-label="${['Clear','Cloudy','Stormy'][lv]}">${g}</svg>`;
+}
+function ringSVG(c){
+ const L=profile.cycleLen;let g='';
+ for(let i=1;i<=L;i++){const a=(i-1)/L*Math.PI*2-Math.PI/2,x=64+50*Math.cos(a),y=64+50*Math.sin(a);
+  const isP=i<=profile.periodLen,isW=peri(i),cur=i===c;
+  g+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${cur?8:4.2}" fill="${isP?'var(--rose)':isW?'#6b3b48':'#35504d'}" ${cur?'stroke="#f3efe6" stroke-width="3"':''}/>`}
+ return `<svg viewBox="0 0 128 128" aria-hidden="true">${g}<text x="64" y="70" text-anchor="middle" font-size="22" font-weight="900" fill="#f3efe6" font-family="Nunito">${c||'–'}</text></svg>`;
+}
+function faceSVG(n){const m=['M17 31q7 5 14 0','M17 32h14','M17 34q7-6 14 0'][n-1];const col=['#f3c46a','#ff9a6b','#ff7a5c'][n-1];
+ return `<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="${col}"/><circle cx="17" cy="20" r="2.5" fill="#2b0e05"/><circle cx="31" cy="20" r="2.5" fill="#2b0e05"/><path d="${m}" stroke="#2b0e05" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`}
+
+/* ---------- render ---------- */
+function streak(){let d=today();if(!days[d])d=addD(d,-1);let n=0;while(days[d]&&Object.keys(days[d]).length>1){n++;d=addD(d,-1)}return n}
+function render(){
+ const t=today(),r=days[t]||{},h=new Date().getHours();
+ $('#hello').textContent=h<12?'Good morning':h<18?'Good afternoon':'Good evening';
+ $('#demoBar').hidden=!demo;$('#streak').textContent=streak();
+ $('#todayLbl').textContent=pd(t).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'});
+ const k=risk(t);$('#orb').innerHTML=orbSVG(k.lv);
+ $('#lvl').textContent=['Clear','Cloudy','Stormy'][k.lv];
+ $('#score').textContent=`Risk ${k.s} / 100 · ${['go gently, enjoy it','keep meds close','plan a softer day'][k.lv]}`;
+ $('#reasons').innerHTML=k.R.length?k.R.map(([i,l])=>`<span class="tag">${ic(i)}${esc(l)}</span>`).join(''):'<span class="mute small">Nothing flagged yet</span>';
+ $('#fc').innerHTML=[0,1,2].map(n=>{const ds=addD(t,n),q=risk(ds);const nm=n?n==1?'Tomorrow':pd(ds).toLocaleDateString(undefined,{weekday:'short'}):'Today';
+  return `<div>${orbSVG(q.lv,1).replace('<svg','<svg width="34" height="34"')}${esc(nm)}</div>`}).join('');
+ const c=cycleDay(t);$('#cycCard').hidden=!profile.track;
+ $('#ring').innerHTML=ringSVG(c);
+ $('#cday').textContent=c?'Day '+c:'Not set';
+ $('#cphase').textContent=c?phase(c)+(peri(c)?' · migraine window':''):'Tap when your period starts';
+ $('#facts').innerHTML=FACT.map(f=>`<button class="chip" data-f="${f.k}" aria-pressed="${!!f.t(r)}">${ic(f.ic)}${f.l}</button>`).join('');
+ $('#pros').innerHTML=PRO.map(p=>`<button class="chip pro" data-p="${p.k}" aria-pressed="${(r.prodrome||[]).includes(p.k)}">${ic(p.ic)}${p.l}</button>`).join('');
+ $('#attackLbl').textContent=r.attack?'Update today’s migraine':'Migraine now';
+ renderChat();renderPat();
+}
+function renderChat(){
+ $('#msgs').innerHTML=chat.map(m=>m.r==='w'?`<div class="b a"><span class="dots"><span></span><span></span><span></span></span></div>`:
+  `<div class="b ${m.r}">${esc(m.t)}${m.s&&m.s.length?`<div class="saved">${m.s.map(([i,l])=>`<span class="tag">${ic(i)}${esc(l)}</span>`).join('')}</div>`:''}</div>`).join('');
+ if(!$('#v-talk').hidden)window.scrollTo(0,document.body.scrollHeight);
+}
+function renderPat(){
+ const t=today(),start=addD(t,-27);let cal='',na=0;
+ for(let i=0;i<28;i++){const ds=addD(start,i),r=days[ds],c=cycleDay(ds);if(r&&r.attack)na++;
+  const cls=[r?r.attack?'s'+(r.attack.severity||2):'':'no',c&&c<=profile.periodLen||(r&&r.period)?'pd':'',ds===t?'td':''].join(' ');
+  cal+=`<div class="${cls}">${pd(ds).getDate()}</div>`}
+ $('#cal').innerHTML=cal;$('#calSum').textContent=na+' migraine day'+(na==1?'':'s');
+ const logged=Object.keys(days).filter(ds=>ds<t).sort(),att=logged.filter(ds=>days[ds].attack).length;
+ const out=ds=>!!(days[ds].attack||(days[addD(ds,1)]&&days[addD(ds,1)].attack));
+ if(logged.length<14||att<3){$('#sus').innerHTML=`<p class="mute">Keep logging. Suspects show up after 14 days and 3 migraines (you’re at ${logged.length} days, ${att} migraine${att==1?'':'s'}).</p>`}
+ else{const rows=SUS.map(f=>{let e=0,eo=0,u=0,uo=0;logged.forEach(ds=>{const x=f.t(days[ds],ds),o=out(ds);if(x){e++;if(o)eo++}else{u++;if(o)uo++}});
+   if(e<3||u<3)return{f,lv:-1,txt:'Not enough data'};const pe=eo/e,pu=Math.max(uo/u,.02),ra=pe/pu;
+   let lv,txt;if(f.good){lv=ra<.5?3:ra<.75?2:ra<.95?1:0;txt=lv?'Seems to help':'No clear effect'}else{lv=ra>=2?3:ra>=1.4?2:ra>=1.1?1:0;txt=lv==3?'Strong suspect':lv==2?'Likely link':lv==1?'Maybe':'Probably innocent'}
+   return{f,lv,txt:txt+` · ${Math.round(pe*100)}% vs ${Math.round(uo/u*100)}%`}}).sort((a,b)=>b.lv-a.lv);
+  $('#sus').innerHTML=rows.map(({f,lv,txt})=>`<div class="sus"><div class="ic">${ic(f.ic)}</div><div><b>${f.l}</b><small>${esc(txt)}</small></div><div class="pips${f.good?' g':''}">${[1,2,3].map(n=>`<i class="${lv>=n?'on':''}"></i>`).join('')}</div></div>`).join('')}
+ const atk=Object.keys(days).filter(ds=>days[ds].attack);
+ if(!atk.length)$('#warn').innerHTML='<p class="mute">After a few migraines, Halo shows which early signs tend to come first, so you can treat sooner.</p>';
+ else $('#warn').innerHTML=PRO.map(p=>{const n=atk.filter(ds=>[(days[ds].prodrome||[]),((days[addD(ds,-1)]||{}).prodrome||[])].flat().includes(p.k)).length;return{p,pc:Math.round(n/atk.length*100)}}).filter(x=>x.pc>0).sort((a,b)=>b.pc-a.pc)
+  .map(({p,pc})=>`<div class="sus"><div class="ic">${ic(p.ic)}</div><div><b>${p.l}</b><small>before ${pc}% of migraines</small><div class="bar"><span style="width:${pc}%;background:var(--rose)"></span></div></div><div></div></div>`).join('')||'<p class="mute">No early signs logged before your migraines yet.</p>';
+ let a=0,b=0;for(let i=0;i<30;i++){const r=days[addD(t,-i)];if(!r||!r.attack||!r.attack.meds)continue;const ty=r.attack.meds.map(m=>m.type);
+  if(ty.some(x=>['triptan','combo','opioid','ergot'].includes(x)))a++;if(ty.some(x=>['nsaid','paracetamol'].includes(x)))b++}
+ const bar=(n,lim,l)=>{const p=n/lim,col=p>=1?'var(--coral)':p>=.7?'var(--sand)':'var(--mint)';return `<div class="medrow"><div><span>${ic('pill')} ${l}</span><span>${n} / ${lim} days</span></div><div class="bar"><span style="width:${Math.min(100,p*100)}%;background:${col}"></span></div><div class="mute small">${p>=1?'Over the limit linked to rebound headache. Talk to your doctor.':p>=.7?'Getting close to the rebound-headache limit.':'Well under the rebound-headache limit.'}</div></div>`};
+ $('#meds').innerHTML=bar(a,10,'Triptans & combos')+bar(b,15,'Ibuprofen & paracetamol')+'<p class="mute small" style="margin-bottom:0">Gepants aren’t counted: they aren’t linked to rebound headache.</p>';
+ const st=streak(),nd=Object.keys(days).length,sus=/Strong|Likely/.test($('#sus').textContent),warned=atk.some(ds=>(((days[addD(ds,-1)]||{}).prodrome)||[]).length);
+ $('#badges').innerHTML=[['star','First log',nd>=1],['flame','3-day streak',st>=3],['flame','7-day streak',st>=7],['flame','30-day streak',st>=30],['eye','Pattern spotter',sus],['yawn','Sign reader',warned],['drop','Cycle synced',!!profile.lastPeriod],['pill','Under limit',nd>=30&&a<10&&b<15]]
+  .map(([i,l,g])=>`<div class="badge${g?' got':''}"><div>${ic(i)}</div>${l}</div>`).join('');
+}
+
+/* ---------- navigation ---------- */
+function go(v){document.querySelectorAll('.view').forEach(s=>s.hidden=s.id!=='v-'+v);$('#dock').hidden=v!=='talk';
+ document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v?'page':'false'));
+ window.scrollTo(0,v==='talk'?document.body.scrollHeight:0)}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{if(b.dataset.v==='talk'&&!$('#v-talk').hidden){listen();return}go(b.dataset.v);if(b.dataset.v==='talk')listen()});
+$('#talkBtn').onclick=()=>{go('talk');listen()};
+
+/* ---------- quick taps ---------- */
+$('#facts').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;const f=FACT.find(x=>x.k===b.dataset.f),r=rec(today());f.set(r,!f.t(r));saveDay(today());const nb=$(`[data-f="${f.k}"]`);nb&&nb.classList.add('pop')};
+$('#pros').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const r=rec(today()),k=b.dataset.p,s=new Set(r.prodrome||[]);s.has(k)?s.delete(k):s.add(k);r.prodrome=[...s];saveDay(today());const nb=$(`[data-p="${k}"]`);nb&&nb.classList.add('pop')};
+$('#perBtn').onclick=()=>{profile.lastPeriod=today();const r=rec(today());r.period=true;saveProf();saveDay(today())};
+
+/* ---------- attack sheet ---------- */
+let draft=null;
+function openAtk(){const r=days[today()]||{};draft=JSON.parse(JSON.stringify(r.attack||{severity:2,aura:false,meds:[],relief:null}));drawAtk();$('#atkSheet').hidden=false}
+function drawAtk(){
+ $('#sev').innerHTML=[1,2,3].map(n=>`<button class="face" data-s="${n}" aria-pressed="${draft.severity===n}">${faceSVG(n)}${['Mild','Moderate','Severe'][n-1]}</button>`).join('');
+ $('#aura').innerHTML=[['Yes',true],['No',false]].map(([l,v])=>`<button class="tg" data-a="${v}" aria-pressed="${draft.aura===v}">${l}</button>`).join('');
+ $('#medPick').innerHTML=MEDS.map(([l,ty])=>`<button class="tg" data-m="${ty}" data-n="${l}" aria-pressed="${draft.meds.some(m=>m.type===ty)}">${l}</button>`).join('');
+ $('#relief').innerHTML=[['Not yet',0],['A bit',1],['Mostly',2],['Gone',3]].map(([l,v])=>`<button class="tg" data-r="${v}" aria-pressed="${draft.relief===v}">${l}</button>`).join('');
+}
+$('#atkSheet').onclick=e=>{const b=e.target.closest('button');if(e.target.id==='atkSheet'||(b&&b.hasAttribute('data-close'))){$('#atkSheet').hidden=true;return}if(!b)return;
+ if(b.dataset.s)draft.severity=+b.dataset.s;else if(b.dataset.a)draft.aura=b.dataset.a==='true';else if(b.dataset.r)draft.relief=+b.dataset.r;
+ else if(b.dataset.m){const ty=b.dataset.m,i=draft.meds.findIndex(m=>m.type===ty);i>=0?draft.meds.splice(i,1):draft.meds.push({name:b.dataset.n,type:ty})}
+ else return;drawAtk()};
+$('#atkSave').onclick=()=>{rec(today()).attack=draft;$('#atkSheet').hidden=true;saveDay(today())};
+$('#atkDel').onclick=()=>{delete rec(today()).attack;$('#atkSheet').hidden=true;saveDay(today())};
+$('#attackBtn').onclick=openAtk;
+
+/* ---------- settings ---------- */
+function drawSet(){$('#trackTog').textContent=profile.track?'On':'Off';$('#trackTog').setAttribute('aria-pressed',profile.track);$('#cycSet').hidden=!profile.track;$('#cLen').textContent=profile.cycleLen;$('#lpDate').value=profile.lastPeriod||''}
+$('#openSet').onclick=()=>{drawSet();$('#setMsg').textContent='';$('#setSheet').hidden=false};
+$('#setSheet').onclick=e=>{const b=e.target.closest('button');if(e.target.id==='setSheet'||(b&&b.hasAttribute('data-close')))$('#setSheet').hidden=true};
+$('#trackTog').onclick=()=>{profile.track=!profile.track;saveProf();drawSet();render()};
+$('#cMinus').onclick=()=>{profile.cycleLen=clamp(profile.cycleLen-1,21,40);saveProf();drawSet();render()};
+$('#cPlus').onclick=()=>{profile.cycleLen=clamp(profile.cycleLen+1,21,40);saveProf();drawSet();render()};
+$('#lpDate').onchange=e=>{if(/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)){profile.lastPeriod=e.target.value;saveProf();render()}};
+$('#copyData').onclick=()=>{navigator.clipboard.writeText(JSON.stringify({profile,days},null,1)).then(()=>$('#setMsg').textContent='Copied.',()=>$('#setMsg').textContent='Copy was blocked here.')};
+let wipeArm=false;$('#wipe').onclick=()=>{if(!wipeArm){wipeArm=true;$('#wipe').textContent='Tap again to erase';return}wipeArm=false;$('#wipe').textContent='Erase everything';
+ if(dayCol&&loaded&&!demo)Object.keys(days).forEach(k=>dayCol.doc(k).delete().catch(()=>{}));startOwn();$('#setMsg').textContent='Erased.';drawSet()};
+$('#startOwn').onclick=startOwn;
+
+/* ---------- talking ---------- */
+let listening=false,buf='',part='';
+function micUI(){$('#mic').classList.toggle('on',listening);$('#mic').setAttribute('aria-label',listening?'Stop':'Start talking');if(!listening&&!buf)$('#live').textContent=dict?'Tap and talk':'Type below'}
+function listen(){if(!dict||listening){if(listening)dict.stop().catch(()=>{});else $('#inp').focus();return}
+ buf='';part='';try{if(tts)tts.stop()}catch(e){}
+ dict.start().catch(e=>{const c=(e&&(e.code||e.message))||'';if(/not_granted/.test(c)){dict=null}$('#live').textContent='Mic unavailable, type instead';micUI()})}
+$('#mic').onclick=listen;
+$('#typer').onsubmit=e=>{e.preventDefault();const v=$('#inp').value.trim();if(v){$('#inp').value='';send(v)}};
+$('#voiceTog').onclick=()=>{voiceOn=!voiceOn;$('#voiceTog').innerHTML=ic(voiceOn?'speaker':'mute');$('#voiceTog').setAttribute('aria-label',voiceOn?'Spoken replies on':'Spoken replies off');if(!voiceOn&&tts)tts.stop()};
+
+const PROMPT=ctx=>`You are Halo, a warm, brief migraine diary companion in a mobile app. The person speaks; you pull diary facts out and reply.
+Context (JSON): ${JSON.stringify(ctx)}
+Return ONLY a JSON object:
+{"reply": string, "date": "YYYY-MM-DD" (the day the facts are about; today unless they clearly mean yesterday or another recent day), "updates": {...}, "periodStarted": "YYYY-MM-DD" or null}
+"updates" keys, include ONLY what they actually said:
+sleepHrs number; sleepQ 1-5; stress 0-3 (0 calm, 3 very stressed); caffeine cups; alcohol drinks; skippedMeal bool; exercise bool; screenHeavy bool; period bool;
+prodrome array from ["yawning","cravings","neck","tired","light","focus"] (early signs like yawning, food cravings, stiff neck, exhaustion, light sensitivity, brain fog);
+attack {severity 1-3, startTime "HH:MM", aura bool, relief 0-3, meds [{"name": string, "type": one of "triptan","gepant","nsaid","paracetamol","combo","opioid","ergot","other"}]} only if they describe a headache or migraine;
+note short string for anything else useful.
+Reply: at most 2 short spoken-style sentences, kind and plain, no lists, no diagnosis, no dosing advice. Confirm what you noted in a few words, then ask ONE question about the most useful missing item for that day (attack details if they have one, then sleep, stress, meals, then early signs). If everything is covered, say something encouraging.
+If they mention a red flag (sudden worst headache of their life, weakness or numbness on one side, trouble speaking, confusion, fever with stiff neck, headache after a head injury, aura lasting over an hour), the reply must tell them to get urgent medical care now and nothing else.
+Person just said: ${JSON.stringify(ctx.said)}`;
+
+function fallbackParse(s){const t=s.toLowerCase(),u={};let m;
+ if((m=t.match(/(\d+(?:\.\d+)?)\s*(?:h\b|hrs?|hours?)/))&&/sleep|slept|bed|night/.test(t))u.sleepHrs=+m[1];
+ if(/stress/.test(t))u.stress=/not stress|no stress|less stress|relax/.test(t)?0:/very|so stress|really/.test(t)?3:2;
+ if(/migraine|headache|head hurts|pounding/.test(t)&&!/no (migraine|headache)/.test(t))u.attack={severity:/bad|severe|awful|terrible/.test(t)?3:2};
+ if(/skip|missed|forgot to eat|didn'?t eat/.test(t))u.skippedMeal=true;
+ if((m=t.match(/(\d+)\s*(?:coffee|cups?)/)))u.caffeine=+m[1];
+ if(/wine|beer|drink|cocktail/.test(t))u.alcohol=1;
+ if(/walk|run|gym|exercise|yoga|swim/.test(t))u.exercise=true;
+ const pr=[];if(/yawn/.test(t))pr.push('yawning');if(/crav/.test(t))pr.push('cravings');if(/neck/.test(t))pr.push('neck');if(/exhaust|wiped|tired/.test(t))pr.push('tired');if(pr.length)u.prodrome=pr;
+ return{reply:Object.keys(u).length?'Got it, noted. Anything else about today?':'Thanks. How did you sleep, and how stressed do you feel?',updates:u,periodStarted:/period (started|came)|started my period|got my period/.test(t)?today():null}}
+
+function applyUpd(ds,u){const r=rec(ds),sv=[];if(!u||typeof u!=='object')return sv;
+ const num=(k,a,b,i,f)=>{if(u[k]!=null&&isFinite(+u[k])){r[k]=clamp(+u[k],a,b);sv.push([i,f(r[k])])}};
+ num('sleepHrs',0,16,'moon',v=>'Sleep '+v+'h');num('sleepQ',1,5,'moon',v=>'Sleep '+v+'/5');num('stress',0,3,'bolt',v=>['Calm','A bit stressed','Stressed','Very stressed'][Math.round(v)]);
+ num('caffeine',0,15,'cup',v=>v+' coffee'+(v==1?'':'s'));num('alcohol',0,20,'glass',v=>v+' drink'+(v==1?'':'s'));
+ [['skippedMeal','plate','Missed meal'],['exercise','pulse','Moved'],['screenHeavy','screen','Screens'],['period','drop','Period']].forEach(([k,i,l])=>{if(typeof u[k]==='boolean'){r[k]=u[k];if(u[k])sv.push([i,l])}});
+ if(Array.isArray(u.prodrome)){const ok=u.prodrome.filter(x=>PRO.some(p=>p.k===x));r.prodrome=[...new Set([...(r.prodrome||[]),...ok])];ok.forEach(x=>{const p=PRO.find(p=>p.k===x);sv.push([p.ic,p.l])})}
+ const A=u.attack;if(A&&typeof A==='object'){const a=r.attack||(r.attack={meds:[]});a.meds=a.meds||[];
+  if(A.severity!=null&&isFinite(+A.severity))a.severity=clamp(Math.round(+A.severity),1,3);if(!a.severity)a.severity=2;
+  if(typeof A.aura==='boolean')a.aura=A.aura;if(A.relief!=null&&isFinite(+A.relief))a.relief=clamp(Math.round(+A.relief),0,3);
+  if(typeof A.startTime==='string'&&/^\d{1,2}:\d{2}/.test(A.startTime))a.start=A.startTime.slice(0,5);
+  if(Array.isArray(A.meds))A.meds.forEach(m=>{if(m&&m.name){const name=String(m.name).slice(0,40),type=MEDT.includes(m.type)?m.type:'other';if(!a.meds.some(x=>x.name.toLowerCase()===name.toLowerCase())){a.meds.push({name,type});sv.push(['pill',name])}}});
+  sv.unshift(['bolt',['','Mild','Moderate','Severe'][a.severity]+' migraine'])}
+ if(typeof u.note==='string'&&u.note.trim())r.note=u.note.slice(0,200);
+ return sv}
+
+let busy=false;
+async function send(text){if(busy)return;busy=true;
+ chat.push({r:'u',t:text});chat.push({r:'w'});renderChat();
+ const t=today(),c=cycleDay(t);let res;
+ const ctx={today:t,weekday:pd(t).toLocaleDateString('en',{weekday:'long'}),todayRecord:days[t]||{},yesterdayRecord:days[addD(t,-1)]||{},cycleDay:c,cyclePhase:c?phase(c):null,recentChat:chat.filter(m=>m.t).slice(-7,-1).map(m=>({who:m.r==='u'?'person':'halo',text:m.t})),said:text};
+ if(sample){try{res=await sample.json(PROMPT(ctx),{modelTier:'quick',cache:false})}catch(e){if(e&&e.code==='not_granted')sample=null}}
+ if(!res||typeof res!=='object')res=fallbackParse(text);
+ let ds=typeof res.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(res.date)?res.date:t;const dd=diffD(t,ds);if(dd<0||dd>7)ds=t;
+ const sv=applyUpd(ds,res.updates);
+ if(typeof res.periodStarted==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(res.periodStarted)&&diffD(t,res.periodStarted)>=0&&diffD(t,res.periodStarted)<=10){profile.lastPeriod=res.periodStarted;rec(res.periodStarted).period=true;saveProf();sv.push(['drop','Period day 1']);if(res.periodStarted!==ds)saveDay(res.periodStarted)}
+ const reply=String(res.reply||'Noted.').slice(0,400);
+ chat.pop();chat.push({r:'a',t:reply,s:sv.length?(ds!==t?[['star',ds===addD(t,-1)?'Yesterday':ds]]:[]).concat(sv):null});
+ if(chat.length>40)chat=chat.slice(-40);
+ if(sv.length)saveDay(ds);else renderChat();
+ busy=false;
+ if(voiceOn&&tts)tts.speak(reply).catch(()=>{});
+}
+
+initStore();
+use('sample').then(s=>{sample=s});
+use('tts').then(t=>{tts=t;if(!t)$('#voiceTog').hidden=true});
+use('dictation').then(d=>{dict=d;if(!d){micUI();return}
+ d.onPartial(({text})=>{part=text;$('#live').textContent=(buf+' '+part).trim()});
+ d.onFinal(({text})=>{buf=(buf+' '+text).trim();part='';$('#live').textContent=buf});
+ d.onState(({state})=>{listening=state==='listening';if(listening)$('#live').textContent='Listening…';
+  if(state==='idle'){const s=(buf+' '+part).trim();buf='';part='';$('#live').textContent='';if(s)send(s)}micUI()});
+ micUI()});
+}
+</script>
+</body>
+</html>
