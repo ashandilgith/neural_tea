@@ -19,6 +19,8 @@ def tool(name: str, args: dict, id_: str | None = None) -> dict:
 
 
 class FakeLLM:
+    provider = "fake"
+
     def __init__(self, script: list[list[dict]] | Callable[..., list[dict]] | None = None):
         self.calls: list[dict[str, Any]] = []
         self._fn = script if callable(script) else None
@@ -36,4 +38,7 @@ class FakeLLM:
         else:
             blocks = [text("Thanks, noted.")]
         stop = "tool_use" if any(b["type"] == "tool_use" for b in blocks) else "end_turn"
-        return {"content": blocks, "stop_reason": stop}
+        n_in = (len(system) + len(str(messages))) // 4
+        n_out = len(str(blocks)) // 4
+        return {"content": blocks, "stop_reason": stop, "model": model or "fake",
+                "usage": {"input_tokens": n_in, "output_tokens": n_out}}

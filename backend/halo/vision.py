@@ -50,5 +50,6 @@ def analyze_meal(llm, image: bytes, media_type: str = "image/jpeg", taken_at: da
         out["time"] = when.strftime("%H:%M")
     out["date"] = when.date().isoformat()
     out["flags"] = {k: bool(v) for k, v in (out.get("flags") or {}).items()}
+    out["_resp"] = {"usage": resp.get("usage"), "model": resp.get("model")}  # harness records token use
     # the feature builder reads aged_cheese / processed_meat / chocolate from here
     return out

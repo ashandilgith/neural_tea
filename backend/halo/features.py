@@ -111,6 +111,7 @@ def build_frame(db: DB, uid: str, end: date | None = None, start: date | None = 
     dayrec = {r["date"]: r for r in days}
 
     # ---- labels ----
+    today_iso = date.today().isoformat()
     onset = {a["onset_date"]: a for a in attacks}
     y = np.full(n, np.nan)
     for i, ts in enumerate(idx):
@@ -118,6 +119,9 @@ def build_frame(db: DB, uid: str, end: date | None = None, start: date | None = 
         if nxt in onset:
             y[i] = 1
         elif dayrec.get(nxt, {}).get("no_attack") == 1:
+            y[i] = 0
+        elif dayrec.get(nxt, {}).get("status") == "logged" and nxt < today_iso:
+            # they checked in that day and never mentioned a migraine; people rarely log during one
             y[i] = 0
     f["y"] = y
 

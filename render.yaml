@@ -1,0 +1,36 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# One web service runs the API, serves the app at "/" and the admin dashboard at "/admin".
+services:
+  - type: web
+    name: halo-migraine
+    runtime: python
+    # Starter + a 1 GB disk keeps testers' diaries across restarts and deploys.
+    # For a throwaway demo, change plan to "free" and delete the disk block (data then resets on restart).
+    plan: starter
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt && python -m scripts.train_population --synthetic 150 --days 150
+    startCommand: uvicorn halo.api:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    disk:
+      name: halo-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      # --- secrets: Render asks for these when you create the service; they never go in the repo ---
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: HALO_ADMIN_TOKEN        # password for /admin
+        sync: false
+      # --- settings ---
+      - key: HALO_LLM
+        value: auto                  # uses OpenAI when OPENAI_API_KEY is set (or ANTHROPIC_API_KEY if you add that)
+      - key: HALO_CHAT_MODEL
+        value: gpt-4o-mini
+      - key: HALO_VISION_MODEL
+        value: gpt-4o-mini
+      - key: HALO_USER_DAILY_TOKENS  # per-user daily cap; protects your bill when sharing the link
+        value: "150000"
+      - key: HALO_DB
+        value: /var/data/halo.db
