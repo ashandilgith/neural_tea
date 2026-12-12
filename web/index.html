@@ -78,7 +78,7 @@ h1,h2,h3{margin:0;line-height:1.1;font-weight:900}
   <span class="pill fl" title="Check-in streak"><svg class="i"><use href="#flame"/></svg><span id="streak">0</span></span>
   <button class="iconbtn" id="openSet" aria-label="Settings"><svg class="i"><use href="#sliders"/></svg></button>
 </header>
-<div class="banner" id="demoBar" hidden><svg class="i"><use href="#eye"/></svg><span>Sample month — nothing is saved</span><button id="startOwn">Start my own</button></div>
+<div class="banner" id="demoBar" hidden><svg class="i"><use href="#eye"/></svg><span id="demoTxt">Sample month — nothing is saved</span><button id="startOwn">Back to my diary</button></div>
 
 <!-- TODAY -->
 <section class="view" id="v-today">
@@ -151,6 +151,7 @@ h1,h2,h3{margin:0;line-height:1.1;font-weight:900}
 .b{max-width:85%;padding:12px 15px;border-radius:20px;font-size:16px}
 .b.u{align-self:flex-end;background:var(--card2);border-bottom-right-radius:6px}
 .b.a{align-self:flex-start;background:#1e3b33;border-bottom-left-radius:6px}
+.b.urgent{align-self:stretch;max-width:none;background:#5a1d14;border:2px solid var(--coral);color:#fff;font-weight:800}
 .saved{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
 .saved .tag{background:#123026;color:var(--mint)}
 .dock{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;width:min(460px,100%);padding:10px 16px 12px;background:linear-gradient(transparent,var(--bg) 26%)}
@@ -347,10 +348,10 @@ function risk(ds){
 function setSync(t){$('#sync').textContent=t}
 function saveLocal(){if(demo)return;try{localStorage.setItem('halo.v1',JSON.stringify({days,profile}))}catch(e){}}
 const queue={};
-function saveDay(ds){const r=rec(ds);r.date=ds;r.updatedAt=Date.now();if(API!=null){apiSaveDay(ds);render();return}if(demo){render();return}saveLocal();
+function saveDay(ds){const r=rec(ds);r.date=ds;r.updatedAt=Date.now();if(demo){render();return}if(API!=null){apiSaveDay(ds);render();return}saveLocal();
  if(dayCol&&loaded){queue[ds]=(queue[ds]||Promise.resolve()).then(()=>dayCol.doc(ds).set(JSON.parse(JSON.stringify(r)))).then(()=>setSync('Saved to your account')).catch(()=>setSync('Saved on this device'))}
  render()}
-function saveProf(){if(API!=null){if(UID)api('/profile/'+UID,{method:'POST',body:JSON.stringify({has_cycle:profile.track,cycle_len:profile.cycleLen,last_period_start:profile.lastPeriod})}).then(refreshFc).catch(()=>{});return}if(demo)return;saveLocal();if(profDoc&&loaded){queue._p=(queue._p||Promise.resolve()).then(()=>profDoc.set({...profile})).catch(()=>{})}}
+function saveProf(){if(demo)return;if(API!=null){if(UID)api('/profile/'+UID,{method:'POST',body:JSON.stringify({has_cycle:profile.track,cycle_len:profile.cycleLen,last_period_start:profile.lastPeriod})}).then(refreshFc).catch(()=>{});return}if(demo)return;saveLocal();if(profDoc&&loaded){queue._p=(queue._p||Promise.resolve()).then(()=>profDoc.set({...profile})).catch(()=>{})}}
 
 function makeDemo(){
  const t=today();let seed=11;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
@@ -366,13 +367,14 @@ function makeDemo(){
  chat=[{r:'a',t:'This is a sample month so you can see how it works. Tell me how you slept, how stressed you are, or if a migraine is starting.'}];
  demo=true;
 }
-function startOwn(){demo=false;days={};profile={track:true,cycleLen:28,periodLen:5,lastPeriod:null};chat=[{r:'a',t:'Fresh start. How did you sleep last night?'}];saveLocal();
+const FIRST_HELLO='Hi, I’m Halo. Tell me how you slept, how stressed you feel, or if a migraine is starting. You can also just tap things on the Today screen.';
+function startOwn(){demo=false;saved=null;days={};profile={track:true,cycleLen:28,periodLen:5,lastPeriod:null};chat=[{r:'a',t:FIRST_HELLO}];saveLocal();
  if(dayCol&&loaded)saveProf();render();}
 
 async function initStore(){
  if(API!=null)return initApi();
  try{const s=localStorage.getItem('halo.v1');if(s){const o=JSON.parse(s);days=o.days||{};profile={...profile,...(o.profile||{})}}}catch(e){}
- if(!Object.keys(days).length)makeDemo();else chat=[{r:'a',t:'Welcome back. How are you feeling today?'}];
+ chat=[{r:'a',t:Object.keys(days).length?'Welcome back. How are you feeling today?':FIRST_HELLO}];
  setSync(demo?'Sample month':'Saved on this device');render();
  const [db,user]=await Promise.all([use('db'),use('user')]);
  if(!db||!user)return;
@@ -410,13 +412,15 @@ function streak(){let d=today();if(!days[d])d=addD(d,-1);let n=0;while(days[d]&&
 function render(){
  const t=today(),r=days[t]||{},h=new Date().getHours();
  $('#hello').textContent=h<12?'Good morning':h<18?'Good afternoon':'Good evening';
- $('#demoBar').hidden=!demo;$('#streak').textContent=streak();
+ const empty=!demo&&!Object.keys(days).length;$('#demoBar').hidden=!(demo||empty);
+ $('#demoTxt').textContent=demo?'Sample month: nothing you tap here is saved':'New here? Peek at a sample month to see what Halo shows';
+ $('#startOwn').textContent=demo?'Back to my diary':'Show sample';$('#streak').textContent=streak();
  $('#todayLbl').textContent=pd(t).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'});
  const k=risk(t);$('#orb').innerHTML=orbSVG(k.lv);
  $('#lvl').textContent=['Clear','Cloudy','Stormy'][k.lv];
  $('#score').textContent=`Risk ${k.s} / 100 · ${['go gently, enjoy it','keep meds close','plan a softer day'][k.lv]}`;
  $('#reasons').innerHTML=k.R.length?k.R.map(([i,l])=>`<span class="tag">${ic(i)}${esc(l)}</span>`).join(''):'<span class="mute small">Nothing flagged yet</span>';
- if(API!=null&&modelFc){const lv={clear:0,cloudy:1,stormy:2}[modelFc.level]||0;$('#orb').innerHTML=orbSVG(lv);$('#lvl').textContent=['Clear','Cloudy','Stormy'][lv];
+ if(API!=null&&modelFc&&!demo){const lv={clear:0,cloudy:1,stormy:2}[modelFc.level]||0;$('#orb').innerHTML=orbSVG(lv);$('#lvl').textContent=['Clear','Cloudy','Stormy'][lv];
   $('#todayLbl').textContent='Tomorrow · your model';$('#score').textContent=`${Math.round(modelFc.p*100)}% chance of a migraine tomorrow`;
   $('#reasons').innerHTML=(modelFc.reasons||[]).map(r=>`<span class="tag">${ic(RIC[r.factor]||'star')}${esc(r.label)}</span>`).join('')||'<span class="mute small">Nothing flagged</span>'}
  $('#fc').innerHTML=[0,1,2].map(n=>{const ds=addD(t,n),q=risk(ds);const nm=n?n==1?'Tomorrow':pd(ds).toLocaleDateString(undefined,{weekday:'short'}):'Today';
@@ -503,14 +507,16 @@ $('#copyData').onclick=()=>{navigator.clipboard.writeText(JSON.stringify({profil
 let wipeArm=false;$('#wipe').onclick=()=>{if(!wipeArm){wipeArm=true;$('#wipe').textContent='Tap again to erase';return}wipeArm=false;$('#wipe').textContent='Erase everything';
  if(API!=null){try{localStorage.removeItem('halo.uid')}catch(e){}location.reload();return}
  if(dayCol&&loaded&&!demo)Object.keys(days).forEach(k=>dayCol.doc(k).delete().catch(()=>{}));startOwn();$('#setMsg').textContent='Erased.';drawSet()};
-$('#startOwn').onclick=startOwn;
+let saved=null;
+$('#startOwn').onclick=()=>{if(demo){if(saved){days=saved.days;profile=saved.profile;chat=saved.chat}demo=false;saved=null}
+ else{saved={days,profile:{...profile},chat};makeDemo()}render();window.scrollTo(0,0)};
 $('#fbOpen').onclick=()=>$('#openSet').click();
 $('#fbSend').onclick=()=>{const t=$('#fbText').value.trim();if(!t){$('#fbMsg').textContent='Write a few words first.';return}
  api('/feedback',{method:'POST',body:JSON.stringify({user_id:UID,text:t})}).then(()=>{$('#fbText').value='';$('#fbMsg').textContent='Thank you, sent to the team.'}).catch(()=>{$('#fbMsg').textContent='Could not send. Try again in a moment.'})};
 
 /* ---------- talking ---------- */
 let listening=false,buf='',part='';
-function micUI(){$('#mic').classList.toggle('on',listening);$('#mic').setAttribute('aria-label',listening?'Stop':'Start talking');if(!listening&&!buf)$('#live').textContent=dict?'Tap and talk':'Type below'}
+function micUI(){$('.micwrap').hidden=!dict;$('#inp').placeholder=dict?'…or type here':'Type how you’re doing…';$('#mic').classList.toggle('on',listening);$('#mic').setAttribute('aria-label',listening?'Stop':'Start talking');if(!listening&&!buf)$('#live').textContent=dict?'Tap and talk':'Type below'}
 function listen(){if(!dict||listening){if(listening)dict.stop().catch(()=>{});else $('#inp').focus();return}
  buf='';part='';try{if(tts)tts.stop()}catch(e){}
  dict.start().catch(e=>{const c=(e&&(e.code||e.message))||'';if(/not_granted/.test(c)){dict=null}$('#live').textContent='Mic unavailable, type instead';micUI()})}
@@ -558,7 +564,11 @@ function applyUpd(ds,u){const r=rec(ds),sv=[];if(!u||typeof u!=='object')return 
  return sv}
 
 let busy=false;
-async function send(text){if(API!=null)return sendApi(text);if(busy)return;busy=true;
+const RED_FLAGS=/worst headache|thunderclap|(sudden|suddenly).{0,30}(severe|explod|blinding)|can'?t (move|feel|lift) (my )?(arm|leg|hand|face|one side)|(face|arm|leg|hand|side)[^.]{0,25}(numb|droop|weak|tingl|paralys)|numb(ness)?[^.]{0,25}(face|arm|leg|hand|one side)|slurr|can'?t (speak|talk|get (my |the )?words)|trouble (speaking|talking)|(feel|feeling|felt|i'?m|am|got|getting) (really |very |so )?confused(?! (about|by|how|with|why|what|which|where|when))|confusion|passed out|fainted|blacked out|seizure|stiff neck[^.]{0,40}fever|fever[^.]{0,40}stiff neck|hit my head|head injury|(fell|fall)[^.]{0,20}head|aura[^.]{0,30}(hour|all day|won'?t stop|not stopping)|double vision|lost (my )?(sight|vision)|pregnan[^.]{0,40}(vision|seeing)/i;
+const URGENT_REPLY='That could be serious and needs a doctor now. Please call your local emergency number (911, 999 or 112) or go to the emergency room straight away, and don’t drive yourself.';
+function urgent(text){chat.push({r:'u',t:text});chat.push({r:'urgent',t:URGENT_REPLY});renderChat();
+ if(tts){try{tts.stop()}catch(e){}tts.speak(URGENT_REPLY).catch(()=>{})}}
+async function send(text){if(RED_FLAGS.test(text))return urgent(text);if(API!=null)return sendApi(text);if(busy)return;busy=true;
  chat.push({r:'u',t:text});chat.push({r:'w'});renderChat();
  const t=today(),c=cycleDay(t);let res;
  const ctx={today:t,weekday:pd(t).toLocaleDateString('en',{weekday:'long'}),todayRecord:days[t]||{},yesterdayRecord:days[addD(t,-1)]||{},cycleDay:c,cyclePhase:c?phase(c):null,recentChat:chat.filter(m=>m.t).slice(-7,-1).map(m=>({who:m.r==='u'?'person':'halo',text:m.t})),said:text};
